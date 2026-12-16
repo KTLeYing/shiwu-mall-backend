@@ -1,0 +1,16 @@
+spring:
+  application:
+    name: shiwu-mall-backend
+
+server:
+  port: 8080
+
+logging:
+  charset:
+    console: UTF-8
+  pattern:
+    level: "%5p [requestId:%X{requestId:-}]"
+
+app:
+  http-log:
+    max-body-bytes: 4096

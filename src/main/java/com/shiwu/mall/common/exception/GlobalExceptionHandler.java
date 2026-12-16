@@ -1,0 +1,147 @@
+package com.shiwu.mall.common.exception;
+
+import com.shiwu.mall.common.response.ApiResponse;
+import com.shiwu.mall.common.response.FieldViolation;
+import com.shiwu.mall.common.response.ValidationErrorData;
+import com.shiwu.mall.common.web.RequestIdFilter;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.ConstraintViolationException;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.ServletWebRequest;
+import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+
+import java.util.Comparator;
+import java.util.List;
+
+/**
+ * 统一处理业务异常、参数校验及系统异常
+ */
+@Slf4j
+@RestControllerAdvice
+public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
+
+    /**
+     * 返回模块业务错误码
+     */
+    @ExceptionHandler(BusinessException.class)
+    public ApiResponse<Void> handleBusiness(BusinessException exception, HttpServletRequest request) {
+        ErrorCode code = exception.getErrorCode();
+        log.warn("[业务异常处理]业务规则校验失败, code={}, method={}, path={}",
+                code.getCode(), request.getMethod(), request.getRequestURI());
+        return ApiResponse.failure(code, null, RequestIdFilter.getRequestId(request));
+    }
+
+    /**
+     * 转换直接触发的 Bean Validation 校验异常
+     */
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<Object> handleConstraintViolation(ConstraintViolationException exception,
+                                                            WebRequest request) {
+        List<FieldViolation> fields = exception.getConstraintViolations().stream()
+                .map(violation -> new FieldViolation(violation.getPropertyPath().toString(), violation.getMessage()))
+                .toList();
+        return validationResponse(fields, new HttpHeaders(), request);
+    }
+
+    /**
+     * 记录未知异常的服务端堆栈，并返回 -1 服务端异常码
+     */
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ApiResponse<Void>> handleUnexpected(Exception exception, HttpServletRequest request) {
+        log.error("[系统异常处理]请求处理失败, method={}, path={}",
+                request.getMethod(), request.getRequestURI(), exception);
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(ApiResponse.failure(CommonErrorCode.INTERNAL_ERROR, null, RequestIdFilter.getRequestId(request)));
+    }
+
+    /**
+     * 提取请求体中的字段校验错误，不返回原始值
+     */
+    @Override
+    protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException exception,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        List<FieldViolation> fields = exception.getBindingResult().getAllErrors().stream()
+                .map(error -> {
+                    String field = error instanceof FieldError fieldError ? fieldError.getField() : "request";
+                    String message = error.getDefaultMessage() == null ? "参数不合法" : error.getDefaultMessage();
+                    return new FieldViolation(field, message);
+                }).toList();
+        return validationResponse(fields, headers, request);
+    }
+
+    /**
+     * 区分请求参数校验与服务端返回值校验
+     */
+    @Override
+    protected ResponseEntity<Object> handleHandlerMethodValidationException(HandlerMethodValidationException exception,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        if (exception.isForReturnValue()) {
+            return handleExceptionInternal(exception, null, headers, status, request);
+        }
+        List<FieldViolation> fields = exception.getParameterValidationResults().stream()
+                .flatMap(result -> result.getResolvableErrors().stream().map(error -> {
+                    String name = result.getMethodParameter().getParameterName();
+                    String message = error.getDefaultMessage() == null ? "参数不合法" : error.getDefaultMessage();
+                    return new FieldViolation(name == null ? "request" : name, message);
+                })).toList();
+        return validationResponse(fields, headers, request);
+    }
+
+    /**
+     * 统一框架异常响应，并透传框架提供的 HTTP 状态与响应头
+     */
+    @Override
+    protected ResponseEntity<Object> handleExceptionInternal(Exception exception, Object body,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        HttpServletRequest servletRequest = ((ServletWebRequest) request).getRequest();
+        if (status.is5xxServerError()) {
+            log.error("[框架异常处理]框架处理失败, status={}, method={}, path={}",
+                    status.value(), servletRequest.getMethod(), servletRequest.getRequestURI(), exception);
+        } else {
+            log.warn("[框架异常处理]请求不符合接口约定, status={}, method={}, path={}",
+                    status.value(), servletRequest.getMethod(), servletRequest.getRequestURI());
+        }
+        ErrorCode code = status.is5xxServerError() ? CommonErrorCode.INTERNAL_ERROR : CommonErrorCode.REQUEST_ERROR;
+        return errorResponse(code, null, headers, status, request);
+    }
+
+    /**
+     * 对字段错误去重排序，并返回统一校验响应
+     */
+    private ResponseEntity<Object> validationResponse(List<FieldViolation> fields,
+                                                       HttpHeaders headers, WebRequest request) {
+        List<FieldViolation> sorted = fields.stream().distinct()
+                .sorted(Comparator.comparing(FieldViolation::getField).thenComparing(FieldViolation::getMessage))
+                .toList();
+        HttpServletRequest servletRequest = ((ServletWebRequest) request).getRequest();
+        log.warn("[参数校验处理]请求参数校验失败, method={}, path={}, fields={}",
+                servletRequest.getMethod(), servletRequest.getRequestURI(),
+                sorted.stream().map(FieldViolation::getField).toList());
+        return errorResponse(CommonErrorCode.VALIDATION_ERROR, new ValidationErrorData(sorted),
+                headers, HttpStatus.BAD_REQUEST, request);
+    }
+
+    /**
+     * 组装标准 JSON 错误响应
+     */
+    private ResponseEntity<Object> errorResponse(ErrorCode code, Object data, HttpHeaders headers,
+                                                 HttpStatusCode status, WebRequest request) {
+        HttpServletRequest servletRequest = ((ServletWebRequest) request).getRequest();
+        HttpHeaders responseHeaders = new HttpHeaders();
+        responseHeaders.addAll(headers);
+        responseHeaders.setContentType(MediaType.APPLICATION_JSON);
+        return new ResponseEntity<>(ApiResponse.failure(code, data, RequestIdFilter.getRequestId(servletRequest)),
+                responseHeaders, status);
+    }
+}
