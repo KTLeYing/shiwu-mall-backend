@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
  * 提供首次前后端联调使用的 Hello 接口
  */
 @RestController
-@RequestMapping("/api/v1/store")
+@RequestMapping("/api/h5/test")
 public class HelloController {
 
     /**

@@ -83,6 +83,15 @@ public class ExceptionContractController {
     }
 
     /**
+     * 验证方法授权拒绝经过 MVC 后仍保持安全错误边界
+     */
+    @GetMapping("/method-denied")
+    @org.springframework.security.access.prepost.PreAuthorize("denyAll()")
+    public void methodDenied() {
+        throw new IllegalStateException("方法授权失败时不应执行方法体");
+    }
+
+    /**
      * 模拟模块状态冲突异常
      */
     @GetMapping("/business-conflict")

@@ -32,6 +32,28 @@ import java.util.List;
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     /**
+     * 保留方法授权失败的安全边界
+     */
+    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleAccessDenied(
+            org.springframework.security.access.AccessDeniedException exception, HttpServletRequest request) {
+        com.shiwu.mall.common.security.SecurityAuditLogger.denied(request);
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(ApiResponse.failure(CommonErrorCode.FORBIDDEN,
+                null, RequestIdFilter.getRequestId(request)));
+    }
+
+    /**
+     * 依赖故障不降级为密码错误或匿名放行
+     */
+    @ExceptionHandler(org.springframework.dao.DataAccessException.class)
+    public ResponseEntity<ApiResponse<Void>> handleDependencyFailure(
+            org.springframework.dao.DataAccessException exception, HttpServletRequest request) {
+        log.error("[系统异常处理]认证数据依赖不可用, path={}", request.getRequestURI(), exception);
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(ApiResponse.failure(CommonErrorCode.INTERNAL_ERROR,
+                null, RequestIdFilter.getRequestId(request)));
+    }
+
+    /**
      * 返回模块业务错误码
      */
     @ExceptionHandler(BusinessException.class)

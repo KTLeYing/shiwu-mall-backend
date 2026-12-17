@@ -19,8 +19,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * 验证统一响应、整数错误码和全局异常处理
  */
+@org.springframework.test.context.ActiveProfiles("test")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@Import(ExceptionContractController.class)
+@Import({ExceptionContractController.class, contract.fixture.ContractSecurityConfiguration.class})
 class ApiExceptionContractTests {
 
     @LocalServerPort
@@ -62,6 +63,14 @@ class ApiExceptionContractTests {
         HttpResponse<String> response = send("GET", "/__contract/forbidden", null);
         assertError(response, 403, 10001);
         assertThat(response.body()).doesNotContain("private-framework-detail");
+    }
+
+    /**
+     * 验证方法级授权异常不会被通用异常处理器转成系统错误
+     */
+    @Test
+    void methodAuthorizationDenialKeepsSecurityErrorCode() throws Exception {
+        assertError(send("GET", "/__contract/method-denied", null), 403, 10003);
     }
 
     /**
@@ -136,7 +145,7 @@ class ApiExceptionContractTests {
      */
     @Test
     void methodNotAllowedKeepsAllowHeader() throws Exception {
-        HttpResponse<String> response = send("POST", "/api/v1/store/hello", "{}");
+        HttpResponse<String> response = send("POST", "/api/h5/test/hello", "{}");
         assertError(response, 405, 10001);
         assertThat(response.headers().firstValue("Allow").orElse("")).contains("GET");
     }

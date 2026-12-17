@@ -1,0 +1,25 @@
+spring:
+  config:
+    import: ""
+  datasource:
+    url: jdbc:h2:mem:shiwu_auth;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+    hikari:
+      connection-init-sql: ""
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      password: ""
+      database: 15
+app:
+  auth:
+    session-prefix: shiwu:auth-test:${random.uuid}:session
+    login-prefix: shiwu:auth-test:${random.uuid}:login
+    bootstrap:
+      username: test_super
+      password: TestOnlyPassword!23
+    demo:
+      enabled: true
+      password: TestOnlyPassword!23

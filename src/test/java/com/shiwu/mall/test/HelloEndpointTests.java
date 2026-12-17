@@ -17,7 +17,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * 验证 Hello 接口协议与请求编号
  */
+@org.springframework.test.context.ActiveProfiles("test")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@org.springframework.context.annotation.Import(contract.fixture.ContractSecurityConfiguration.class)
 class HelloEndpointTests {
 
     @LocalServerPort
@@ -32,7 +34,7 @@ class HelloEndpointTests {
      */
     @Test
     void helloReturnsPublicJsonResponseMatchingTheFrontendContract() throws Exception {
-        HttpResponse<String> response = get("/api/v1/store/hello");
+        HttpResponse<String> response = get("/api/h5/test/hello");
 
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.headers().firstValue("Content-Type").orElse(""))
@@ -50,7 +52,7 @@ class HelloEndpointTests {
      */
     @Test
     void unknownApiPathReturnsNotFound() throws Exception {
-        HttpResponse<String> response = get("/api/v1/store/not-found");
+        HttpResponse<String> response = get("/api/h5/test/not-found");
         assertThat(response.statusCode()).isEqualTo(404);
         JSONObject body = new JSONObject(response.body());
         assertThat(body.get("code")).isInstanceOf(Integer.class);
@@ -66,13 +68,13 @@ class HelloEndpointTests {
     @Test
     void safeIncomingRequestIdIsReturnedAndDoesNotLeakIntoTheNextRequest() throws Exception {
         HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create("http://127.0.0.1:" + port + "/api/v1/store/hello"))
+                .uri(URI.create("http://127.0.0.1:" + port + "/api/h5/test/hello"))
                 .header("X-Request-Id", "frontend-demo-123")
                 .GET().build();
         HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         assertThat(response.headers().firstValue("X-Request-Id")).contains("frontend-demo-123");
         assertThat(new JSONObject(response.body()).getString("requestId")).isEqualTo("frontend-demo-123");
-        assertThat(get("/api/v1/store/hello").headers().firstValue("X-Request-Id").orElseThrow())
+        assertThat(get("/api/h5/test/hello").headers().firstValue("X-Request-Id").orElseThrow())
                 .isNotEqualTo("frontend-demo-123");
     }
 
@@ -82,7 +84,7 @@ class HelloEndpointTests {
     @Test
     void invalidIncomingRequestIdIsReplaced() throws Exception {
         HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create("http://127.0.0.1:" + port + "/api/v1/store/hello"))
+                .uri(URI.create("http://127.0.0.1:" + port + "/api/h5/test/hello"))
                 .header("X-Request-Id", "x".repeat(100))
                 .GET().build();
         HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));

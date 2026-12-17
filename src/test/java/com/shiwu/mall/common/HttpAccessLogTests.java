@@ -27,8 +27,9 @@ import static org.awaitility.Awaitility.await;
 /**
  * 验证统一接口日志、敏感信息脱敏与响应完整性
  */
+@org.springframework.test.context.ActiveProfiles("test")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@Import(ExceptionContractController.class)
+@Import({ExceptionContractController.class, contract.fixture.ContractSecurityConfiguration.class})
 class HttpAccessLogTests {
 
     @LocalServerPort

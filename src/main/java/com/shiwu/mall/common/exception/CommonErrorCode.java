@@ -14,7 +14,8 @@ public enum CommonErrorCode implements ErrorCode {
     VALIDATION_ERROR(10000, "请求参数校验失败"),
     REQUEST_ERROR(10001, "请求不符合接口要求"),
     UNAUTHORIZED(10002, "请先登录后再操作"),
-    FORBIDDEN(10003, "没有执行此操作的权限");
+    FORBIDDEN(10003, "没有执行此操作的权限"),
+    CSRF_INVALID(10010, "请求校验已失效，请重试");
 
     private final int code;
 

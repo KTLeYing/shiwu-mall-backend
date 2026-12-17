@@ -7,9 +7,38 @@
 - 已提供首次前后端联调的 Hello 接口。
 - 公共基础能力包含统一响应、通用错误码、业务异常、全局异常处理、参数校验、请求编号和统一请求响应日志。
 - 本阶段使用现有 Java 17，原设计方案中的 Java 21 留待后续升级。
-- MySQL、Redis、登录认证及业务模块随后续功能加入；当前启动不依赖数据库。
+- 已接入 MySQL、MyBatis-Plus、Flyway、Redis、Spring Security 与两端独立 Session 登录和 RBAC。
 
 ## 启动
+
+先准备 MySQL 8 数据库和 Redis。应用会自动执行 Flyway 七表迁移与角色、权限、菜单初始化，SQL 不写密码。Redis 账号需要会话读写、发布订阅及 `CONFIG GET/SET notify-keyspace-events` 权限，以支持两套仓库的过期事件及索引清理。
+
+在后端工作目录创建已经被 Git 忽略的 `application-local.yml`，配置模板如下，实际凭据仅填写本地文件：
+
+```yaml
+spring:
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3306/你的数据库?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
+    username: 你的数据库账号
+    password: 你的数据库密码
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      password: ""
+app:
+  auth:
+    bootstrap:
+      username: 你的初始超级管理员名
+      password: 你的强密码
+    demo:
+      enabled: false
+      password: ""
+```
+
+也可以使用 `SHIWU_DB_URL`、`SHIWU_DB_USERNAME`、`SHIWU_DB_PASSWORD`、`SHIWU_REDIS_HOST`、`SHIWU_REDIS_PORT`、`SHIWU_REDIS_PASSWORD`、`SHIWU_BOOTSTRAP_USERNAME`、`SHIWU_BOOTSTRAP_PASSWORD` 环境变量。密码须为 10—64 个字符且 UTF-8 不超过 72 字节，使用带算法标识的 BCrypt 成本 12 保存。账号规范化为 4—32 位小写 ASCII 字母、数字、点、下划线或连字符。
+
+首次启动仅在没有管理员时创建配置的初始超级管理员，后续启动不会改动既有密码或角色。演示账号仅在 `local`、`dev`、`test` profile 可用，显式开启 `app.auth.demo.enabled=true` 并提供 `app.auth.demo.password` 后创建 `operator`、`admin`、`super_admin` 三个账号；生产不要开启演示初始化。
 
 在本目录打开 PowerShell：
 
@@ -18,18 +47,58 @@ java -version
 .\mvnw.cmd spring-boot:run
 ```
 
+已有 8080 进程时使用其他端口启动本次代码，不停止现有进程：
+
+```powershell
+.\mvnw.cmd spring-boot:run '-Dspring-boot.run.profiles=local' '-Dspring-boot.run.arguments=--server.port=8081'
+```
+
+缺少 MySQL 凭据时，可用仅包含在测试 classpath 的配置临时进行页面和 Redis 会话验收：
+
+```powershell
+.\mvnw.cmd spring-boot:run '-Dspring-boot.run.testClasspath=all' '-Dspring-boot.run.profiles=test' '-Dspring-boot.run.arguments=--server.port=8081'
+```
+
+该模式采用 H2 内存库和 Redis 15 号库的随机隔离键，重启数据库内容丢失，只用于测试，不能作为生产启动方式或 MySQL 已通过的证据。测试账号与测试密码见 `src/test/resources/application-test.yml`，不会打包进生产 JAR。
+
+## 登录鉴权接口
+
+两端先 GET `/api/admin/auth/csrf` 或 `/api/h5/auth/csrf`，读取 `data.headerName`、`data.token` 并原样放入写请求头。Token 保持 Spring Security 默认 XOR 掩码；登录、注册、退出及写操作均验证 CSRF。登录和退出后重新读取 Token，旧 Token 失效，写请求不会自动重放。
+
+| 方法 | Admin 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/admin/auth/csrf` | 匿名获取当前端 CSRF |
+| POST | `/api/admin/auth/login` | `{username,password}`，成功返回管理员身份 |
+| POST | `/api/admin/auth/logout` | 仅退出当前端当前会话 |
+| GET | `/api/admin/auth/me` | `{id,username,displayName,roleCodes,permissionCodes}` |
+| GET | `/api/admin/auth/menus` | 菜单数组，路由白名单 `workbench /`、`accounts /accounts`、`roles /roles` |
+| GET | `/api/admin/workbench/summary` | `workbench:read`，返回管理员总数、启用数与角色数 |
+| GET | `/api/admin/account/page?page=1&pageSize=20` | `admin:user:read`，返回 `{records,total,page,pageSize}` |
+| POST | `/api/admin/account/change-status` | `admin:user:status`，`{userId:string,status:0或1}` |
+| GET | `/api/admin/role/list` | `admin:role:read`，角色与权限数组 |
+
+H5 提供同类 `/api/h5/auth/csrf`、`login`、`logout`、`me`，并增加 POST `/api/h5/auth/register`，正文 `{username,password,nickname?}`，注册后主动登录；`me` 返回 `{id,username,nickname}`。所有对外账号、角色、菜单 ID 均为字符串。账号状态变更的 userId 须为不带前导零的正整数，且不能超过 Java Long 最大值。
+
+`OPERATOR` 仅有 `workbench:read`，`ADMIN` 额外有 `admin:user:read`，`SUPER_ADMIN` 获得当前全部四项权限。接口路径登记与方法权限均独立校验，菜单和按钮不构成后端授权。管理员必须至少拥有一个启用角色才能登录和保持会话有效，未传 pageSize 时默认返回每页 20 条。菜单读取真实 parent_id 构树，过滤无权限叶子、禁用父链和循环分支，保留有可见孩子的目录。内置 SUPER_ADMIN 的权限关系不可通过撤权服务移除，普通业务保护错误码为 30005。
+
+默认管理端 Cookie 为 `SHIWU_ADMIN_SESSION`、Path `/api/admin`，会员端为 `SHIWU_H5_SESSION`、Path `/api/h5`；均 HttpOnly、SameSite=Lax、浏览器会话 Cookie。生产 HTTPS 设置 `SHIWU_SECURE_COOKIE=true`。仓库命名空间为 `shiwu:session:admin`、`shiwu:session:h5`，索引主体为 `ADMIN:ID`、`H5:ID`。两个限域会话过滤器在 Security 之前执行，没有默认全局会话过滤器。兜底链禁用请求缓存、表单登录、Basic 和默认退出，采用无状态策略，不创建第三套 JSESSIONID 容器会话，仍允许 ERROR 分派输出真实框架 JSON。
+
+空闲/绝对期限分别为 Admin 30 分钟/8 小时，H5 24 小时/7 天，可通过 `app.auth.admin-idle`、`admin-absolute`、`h5-idle`、`h5-absolute` 调整。登录执行认证策略、轮换 ID、显式保存安全上下文；禁用、撤权事务递增 `auth_version`，提交后清理索引，清理失败仍在下次请求通过版本检查失效。最后超管检查锁定 SUPER_ADMIN 角色并使用当前读，禁止自禁用。
+
+安全错误为 HTTP 401/code `10002`、HTTP 403/code `10003`、CSRF HTTP 403/code `10010`。普通 Admin/Member 业务错误为 HTTP 200、`30000`/`40000` 段数字码；登录频率超限为 HTTP 429、`30002`/`40002`。Redis 或认证数据依赖不可用返回 HTTP 503/code `-1`，不降级放行。账号与来源组合 15 分钟内失败 5 次后暂缓 15 分钟，同一来源每分钟最多 30 次；来源仅使用直接连接 IP，不信任任意转发头。
+
 Maven Wrapper 固定使用 Maven 3.9.11，首次运行会下载 Maven 和项目依赖，需要网络。`mvnw.cmd` 对 Windows 中普通 `.m2` 目录的空符号链接目标做了兼容处理。
 
 IDEA 中进入 `Settings → Build, Execution, Deployment → Build Tools → Maven`，将 `Maven home path` 设为项目的 Maven Wrapper，`JDK for importer` 使用 JDK 17，再执行 Reload。IDEA 2025.1.7 的 Maven 导入器在本机加载原先的 Maven 3.10.2 时出现 `ArtifactHandlerManager` 注入错误，因此项目固定到 3.9.11。
 
 也可以在 IDEA 中打开本目录的 `pom.xml`，选择 JDK 17，等待 Maven 导入后运行 `com.shiwu.mall.ShiwuMallBackendApplication`。
 
-默认端口为 8080，配置位于 `src/main/resources/application.yaml`。停止终端里的应用可按 `Ctrl + C`。
+默认端口为 8080，配置位于 `src/main/resources/application.yml`。停止终端里的应用可按 `Ctrl + C`。
 
 ## Hello 接口
 
 ```http
-GET http://127.0.0.1:8080/api/v1/store/hello
+GET http://127.0.0.1:8080/api/h5/test/hello
 Accept: application/json
 ```
 
@@ -49,7 +118,7 @@ Accept: application/json
 PowerShell 验证：
 
 ```powershell
-Invoke-RestMethod -Uri 'http://127.0.0.1:8080/api/v1/store/hello'
+Invoke-RestMethod -Uri 'http://127.0.0.1:8080/api/h5/test/hello'
 ```
 
 ## 与 H5 商城联调
@@ -77,11 +146,11 @@ src/main/java/com/shiwu/mall/
     ├── controller/HelloController.java # 请求路径映射与接口实现
     ├── dto/HelloResponse.java          # 返回给前端的数据结构
     └── exception/TestErrorCode.java    # 由 test 模块独立维护的错误码示例
-src/main/resources/application.yaml    # 应用名与服务端口
+src/main/resources/application.yml    # 应用名与服务端口
 src/test/java/com/shiwu/mall/test/HelloEndpointTests.java
 ```
 
-`@RestController` 让返回对象序列化为 JSON；类上的 `/api/v1/store` 与方法上的 `/hello` 组合成完整路径。`HelloResponse` 是业务数据，放在统一 `ApiResponse<HelloResponse>` 的 `data` 内。
+`@RestController` 让返回对象序列化为 JSON；类上的 `/api/h5/test` 与方法上的 `/hello` 组合成完整路径。`HelloResponse` 是业务数据，放在统一 `ApiResponse<HelloResponse>` 的 `data` 内。
 
 ## 公共响应与模块错误码
 
@@ -166,7 +235,7 @@ Controller 方法参数使用 `@Valid @RequestBody CreateRequest request`。字�
 
 `GlobalExceptionHandler` 使用 `@RestControllerAdvice` 处理 MVC 异常；`GlobalErrorController` 处理 Servlet `/error` 转发作为兜底。未知异常在服务端记录完整堆栈，前端只收到安全提示，不包含数据库信息、堆栈或异常类名。
 
-登录功能尚未接入。后续 Spring Security 过滤器中的认证、授权异常，需要在其 `AuthenticationEntryPoint` 和 `AccessDeniedHandler` 中输出同一协议，不能只依赖 Controller Advice。
+Spring Security 的认证、授权和 CSRF 边界通过独立处理器输出同一 JSON 协议；方法授权错误也保留 HTTP 403，认证依赖故障返回安全的 HTTP 503、code -1。ERROR 分派允许错误兜底保留真实框架状态。
 
 ## 请求编号
 
@@ -179,8 +248,8 @@ Controller 方法参数使用 `@Valid @RequestBody CreateRequest request`。字�
 `WebFilterConfiguration` 先注册请求编号过滤器，再注册 `HttpAccessLogFilter`。普通同步接口在统一入口打印请求与最终响应，不需要各个 Controller 重复打印：
 
 ```text
-[接口请求处理]接收请求, method=GET, path=/api/v1/store/hello, query=[无查询参数], body=[空正文], requestId=...
-[接口请求处理]请求处理完成, method=GET, path=/api/v1/store/hello, status=200, costMs=3, body={"code":0,...}, requestId=...
+[接口请求处理]接收请求, method=GET, path=/api/h5/test/hello, query=[无查询参数], body=[空正文], requestId=...
+[接口请求处理]请求处理完成, method=GET, path=/api/h5/test/hello, status=200, costMs=3, body={"code":0,...}, requestId=...
 ```
 
 请求日志在业务处理后输出，以便读取业务已经消费的正文，不会额外预读请求体。响应日志记录状态、耗时及正文，Servlet 错误转发会记录最终错误响应。日志使用 UTF-8 编码，MDC 中也带有同一个请求编号。
@@ -202,4 +271,4 @@ DTO 使用普通字段和 Lombok `@Data`，不使用 `record`。类和方法添�
 java -jar .\target\shiwu-mall-backend-1.0.0-SNAPSHOT.jar
 ```
 
-测试会启动随机端口的真实 Spring Boot 服务，验证成功响应、模块业务异常、字段校验、无效 JSON、HTTP 错误、系统异常脱敏、Servlet 错误兜底和请求编号；还会验证 MDC 的清理与恢复。异常演示端点只存在于 `src/test/java/contract/fixture`，不会打包为生产接口。测试不占用本地 8080，也不依赖外部服务。
+测试会启动随机端口的真实 Spring Boot 服务，验证成功响应、模块业务异常、字段校验、无效 JSON、HTTP 错误、系统异常脱敏、Servlet 错误兜底和请求编号；还会验证 MDC 的清理与恢复。异常演示端点只存在于 `src/test/java/contract/fixture`，不会打包为生产接口。测试不占用本地 8080，使用 H2 MySQL 模式与真实 Redis 6379 的 15 号库。测试会话和限流键有随机独立前缀，逐项清理自己创建的会话，不执行 flushDB。H2 验证不能代替实际 MySQL 约束和事务验收。

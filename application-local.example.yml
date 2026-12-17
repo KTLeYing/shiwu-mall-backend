@@ -1,0 +1,23 @@
+# 复制为 application-local.yml 后填写本机配置，该实际文件已被 Git 忽略
+# 此模板不包含真实账号密码，也可以仅设置下列对应环境变量
+spring:
+  profiles:
+    active: local
+  datasource:
+    url: ${SHIWU_DB_URL:jdbc:mysql://127.0.0.1:3306/shiwu_mall?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true}
+    username: ${SHIWU_DB_USERNAME:}
+    password: ${SHIWU_DB_PASSWORD:}
+  data:
+    redis:
+      host: ${SHIWU_REDIS_HOST:127.0.0.1}
+      port: ${SHIWU_REDIS_PORT:6379}
+      password: ${SHIWU_REDIS_PASSWORD:}
+app:
+  auth:
+    secure-cookie: false
+    bootstrap:
+      username: ${SHIWU_BOOTSTRAP_USERNAME:}
+      password: ${SHIWU_BOOTSTRAP_PASSWORD:}
+    demo:
+      enabled: false
+      password: ${SHIWU_DEMO_PASSWORD:}

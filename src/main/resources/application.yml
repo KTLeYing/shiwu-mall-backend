@@ -1,6 +1,22 @@
 spring:
+  config:
+    import: optional:file:./application-local.yml
   application:
     name: shiwu-mall-backend
+  datasource:
+    url: ${SHIWU_DB_URL:jdbc:mysql://127.0.0.1:3306/shiwu_mall?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true}
+    username: ${SHIWU_DB_USERNAME:shiwu}
+    password: ${SHIWU_DB_PASSWORD:}
+    hikari:
+      connection-init-sql: SET time_zone = '+00:00'
+  data:
+    redis:
+      host: ${SHIWU_REDIS_HOST:127.0.0.1}
+      port: ${SHIWU_REDIS_PORT:6379}
+      password: ${SHIWU_REDIS_PASSWORD:}
+      timeout: 3s
+  flyway:
+    enabled: true
 
 server:
   port: 8080
@@ -12,5 +28,17 @@ logging:
     level: "%5p [requestId:%X{requestId:-}]"
 
 app:
+  auth:
+    secure-cookie: ${SHIWU_SECURE_COOKIE:false}
+    admin-idle: 30m
+    admin-absolute: 8h
+    h5-idle: 24h
+    h5-absolute: 7d
+    bootstrap:
+      username: ${SHIWU_BOOTSTRAP_USERNAME:}
+      password: ${SHIWU_BOOTSTRAP_PASSWORD:}
+    demo:
+      enabled: ${SHIWU_DEMO_ENABLED:false}
+      password: ${SHIWU_DEMO_PASSWORD:}
   http-log:
     max-body-bytes: 4096
