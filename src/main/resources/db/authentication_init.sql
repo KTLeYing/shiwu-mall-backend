@@ -1,0 +1,34 @@
+-- 登录鉴权基础数据脚本，建表完成后手动执行，不包含账号密码
+
+INSERT INTO `shiwu_admin_role` (
+  `id`, `code`, `name`, `status`, `built_in`, `sort_order`, `create_by`, `update_by`
+) VALUES
+  (1, 'OPERATOR', '运营人员', 1, 1, 1, 'SYSTEM', 'SYSTEM'),
+  (2, 'ADMIN', '普通管理员', 1, 1, 2, 'SYSTEM', 'SYSTEM'),
+  (3, 'SUPER_ADMIN', '超级管理员', 1, 1, 3, 'SYSTEM', 'SYSTEM');
+
+INSERT INTO `shiwu_admin_permission` (
+  `id`, `code`, `name`, `module`, `description`, `create_by`, `update_by`
+) VALUES
+  (1, 'workbench:read', '查看工作台', 'workbench', '查看当前运营概况', 'SYSTEM', 'SYSTEM'),
+  (2, 'admin:user:read', '查看管理员', 'admin', '查询管理员账号', 'SYSTEM', 'SYSTEM'),
+  (3, 'admin:user:status', '启停管理员', 'admin', '修改管理员状态', 'SYSTEM', 'SYSTEM'),
+  (4, 'admin:role:read', '查看角色权限', 'admin', '查询角色权限列表', 'SYSTEM', 'SYSTEM');
+
+INSERT INTO `shiwu_admin_role_permission` (
+  `id`, `role_id`, `permission_id`, `create_by`, `update_by`
+) VALUES
+  (1, 1, 1, 'SYSTEM', 'SYSTEM'),
+  (2, 2, 1, 'SYSTEM', 'SYSTEM'),
+  (3, 2, 2, 'SYSTEM', 'SYSTEM'),
+  (4, 3, 1, 'SYSTEM', 'SYSTEM'),
+  (5, 3, 2, 'SYSTEM', 'SYSTEM'),
+  (6, 3, 3, 'SYSTEM', 'SYSTEM'),
+  (7, 3, 4, 'SYSTEM', 'SYSTEM');
+
+INSERT INTO `shiwu_admin_menu` (
+  `id`, `parent_id`, `name`, `route_name`, `route_path`, `permission_code`, `sort_order`, `status`, `create_by`, `update_by`
+) VALUES
+  (1, 0, '工作台', 'workbench', '/', 'workbench:read', 1, 1, 'SYSTEM', 'SYSTEM'),
+  (2, 0, '管理员', 'accounts', '/accounts', 'admin:user:read', 2, 1, 'SYSTEM', 'SYSTEM'),
+  (3, 0, '角色权限', 'roles', '/roles', 'admin:role:read', 3, 1, 'SYSTEM', 'SYSTEM');

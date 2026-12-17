@@ -1,16 +1,16 @@
 package com.shiwu.mall.common.web;
 
-import jakarta.servlet.FilterChain;
+import java.io.IOException;
+import java.util.concurrent.TimeUnit;
+
 import jakarta.servlet.DispatcherType;
+import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.util.ContentCachingRequestWrapper;
-
-import java.io.IOException;
-import java.util.concurrent.TimeUnit;
 
 /**
  * 统一打印接口请求和响应，控制正文大小并对敏感字段脱敏
@@ -20,18 +20,18 @@ public class HttpAccessLogFilter extends OncePerRequestFilter {
 
     private static final String STATE_ATTRIBUTE = HttpAccessLogFilter.class.getName() + ".state";
 
-    private final HttpLogSanitizer sanitizer;
+    private final HttpLogSanitizer httpLogSanitizer;
 
     private final int maxBodyBytes;
 
     /**
      * 设置日志脱敏工具和正文上限
      */
-    public HttpAccessLogFilter(HttpLogSanitizer sanitizer, int maxBodyBytes) {
+    public HttpAccessLogFilter(HttpLogSanitizer httpLogSanitizer, int maxBodyBytes) {
         if (maxBodyBytes < 1 || maxBodyBytes > 65536) {
             throw new IllegalArgumentException("接口日志正文上限必须在 1 到 65536 字节之间");
         }
-        this.sanitizer = sanitizer;
+        this.httpLogSanitizer = httpLogSanitizer;
         this.maxBodyBytes = maxBodyBytes;
     }
 
@@ -83,8 +83,8 @@ public class HttpAccessLogFilter extends OncePerRequestFilter {
             return state;
         }
         LogState state = new LogState(new CachedRequest(request, maxBodyBytes),
-                sanitizer.singleLine(request.getMethod()), sanitizer.singleLine(request.getRequestURI()),
-                sanitizer.sanitizeQuery(request.getQueryString(), maxBodyBytes));
+                httpLogSanitizer.singleLine(request.getMethod()), httpLogSanitizer.singleLine(request.getRequestURI()),
+                httpLogSanitizer.sanitizeQuery(request.getQueryString(), maxBodyBytes));
         request.setAttribute(STATE_ATTRIBUTE, state);
         return state;
     }
@@ -96,7 +96,7 @@ public class HttpAccessLogFilter extends OncePerRequestFilter {
         String requestId = RequestIdFilter.getRequestId(state.request);
         if (!state.requestLogged) {
             state.requestLogged = true;
-            String requestBody = sanitizer.sanitizeBody(state.request.getContentAsByteArray(),
+            String requestBody = httpLogSanitizer.sanitizeBody(state.request.getContentAsByteArray(),
                     state.request.getContentType(), state.request.overflow);
             log.info("[接口请求处理]接收请求, method={}, path={}, query={}, body={}, requestId={}",
                     state.method, state.path, state.query, requestBody, requestId);
@@ -110,7 +110,7 @@ public class HttpAccessLogFilter extends OncePerRequestFilter {
         if (state.request.isAsyncStarted()) {
             responseBody = "[异步响应正文已省略]";
         } else {
-            responseBody = sanitizer.sanitizeBody(response.getCapturedBody(),
+            responseBody = httpLogSanitizer.sanitizeBody(response.getCapturedBody(),
                     response.getContentType(), response.isOverflow());
         }
         long costMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - state.startedAt);

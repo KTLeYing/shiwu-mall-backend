@@ -1,8 +1,11 @@
 package com.shiwu.mall.auth;
 
-import java.net.URI;
 import java.net.CookieManager;
 import java.net.CookiePolicy;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
@@ -10,22 +13,23 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
+
+import com.shiwu.mall.admin.service.AdminPermissionService;
+import com.shiwu.mall.common.security.SessionPrincipal;
+import com.shiwu.mall.common.util.IdGenerator;
+
 import org.json.JSONObject;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.session.data.redis.RedisIndexedSessionRepository;
-import org.springframework.security.core.context.SecurityContext;
-import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
-import com.shiwu.mall.common.security.SessionPrincipal;
-import com.shiwu.mall.admin.permission.AdminPermissionService;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.session.data.redis.RedisIndexedSessionRepository;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -39,30 +43,30 @@ class AuthenticationIntegrationTests {
     private int port;
 
     @Autowired
-    private JdbcTemplate jdbc;
+    private JdbcTemplate jdbcTemplate;
 
     @Autowired
-    private AdminPermissionService permissions;
+    private AdminPermissionService adminPermissionService;
 
     @Autowired
-    private com.shiwu.mall.admin.account.AdminManagementService management;
+    private com.shiwu.mall.admin.service.AdminManagementService adminManagementService;
 
     @Autowired
-    private com.shiwu.mall.common.security.LoginRateLimiter limiter;
+    private com.shiwu.mall.common.security.LoginRateLimiter loginRateLimiter;
 
     @Autowired
-    private org.springframework.context.ApplicationContext context;
+    private org.springframework.context.ApplicationContext applicationContext;
 
     @Autowired
     private jakarta.servlet.ServletContext servletContext;
 
     @Autowired
     @Qualifier("adminSessionRepository")
-    private RedisIndexedSessionRepository adminSessions;
+    private RedisIndexedSessionRepository adminSessionRepository;
 
     @Autowired
     @Qualifier("h5SessionRepository")
-    private RedisIndexedSessionRepository h5Sessions;
+    private RedisIndexedSessionRepository h5SessionRepository;
 
     private final List<Browser> browsers = new ArrayList<>();
 
@@ -76,6 +80,47 @@ class AuthenticationIntegrationTests {
                 String id = browser.sessionId(realm);
                 if (id != null) {
                     repository(realm).deleteById(id);
+                }
+            }
+        }
+    }
+
+    /**
+     * 可空账号字段缺失时拒绝认证，避免空值触发系统异常
+     */
+    @Test
+    void incompleteNullableAccountsCannotAuthenticate() {
+        String hash = jdbcTemplate.queryForObject("SELECT password_hash FROM shiwu_admin_user WHERE username='test_super'", String.class);
+        for (String realm : List.of("admin", "member")) {
+            com.shiwu.mall.common.security.RealmAccountService service = realm.equals("admin")
+                    ? applicationContext.getBean(com.shiwu.mall.admin.service.AdminAccountService.class)
+                    : applicationContext.getBean(com.shiwu.mall.member.service.MemberAccountService.class);
+            for (String field : List.of("status", "auth_version", "password_hash")) {
+                long id = IdGenerator.nextId();
+                String table = "shiwu_" + realm + "_user";
+                String username = "nullable_" + id;
+                try {
+                    jdbcTemplate.update("INSERT INTO " + table + "(id,username,password_hash,status,auth_version) VALUES(?,?,?,1,0)",
+                            id, username, hash);
+                    if (realm.equals("admin")) {
+                        jdbcTemplate.update("INSERT INTO shiwu_admin_user_role(id,user_id,role_id) VALUES(?,?,3)",
+                                IdGenerator.nextId(), id);
+                    }
+                    jdbcTemplate.update("UPDATE " + table + " SET " + field + "=NULL WHERE id=?", id);
+                    org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.authenticate(username, "TestOnlyPassword!23"))
+                            .as(realm + "." + field)
+                            .isInstanceOf(org.springframework.security.authentication.BadCredentialsException.class);
+                    if (!field.equals("password_hash")) {
+                        SessionPrincipal principal = new SessionPrincipal();
+                        principal.setId(Long.toString(id));
+                        principal.setAuthVersion(0);
+                        assertThat(service.isCurrent(principal)).as(realm + "." + field).isFalse();
+                    }
+                } finally {
+                    if (realm.equals("admin")) {
+                        jdbcTemplate.update("DELETE FROM shiwu_admin_user_role WHERE user_id=?", id);
+                    }
+                    jdbcTemplate.update("DELETE FROM " + table + " WHERE id=?", id);
                 }
             }
         }
@@ -109,9 +154,9 @@ class AuthenticationIntegrationTests {
                     "HttpOnly", "SameSite=Lax");
             assertThat(repository(realm).findById(browser.sessionId(realm))).isNotNull();
         }
-        assertThat(adminSessions.findById(browser.sessionId("h5"))).isNull();
-        assertThat(h5Sessions.findById(browser.sessionId("admin"))).isNull();
-        assertThat(context.containsBean("springSessionRepositoryFilter")).isFalse();
+        assertThat(adminSessionRepository.findById(browser.sessionId("h5"))).isNull();
+        assertThat(h5SessionRepository.findById(browser.sessionId("admin"))).isNull();
+        assertThat(applicationContext.containsBean("springSessionRepositoryFilter")).isFalse();
         assertThat(servletContext.getFilterRegistration("adminSessionFilter").getUrlPatternMappings()).containsExactly("/api/admin/*");
         assertThat(servletContext.getFilterRegistration("h5SessionFilter").getUrlPatternMappings()).containsExactly("/api/h5/*");
     }
@@ -130,9 +175,9 @@ class AuthenticationIntegrationTests {
         assertCode(browser.login("admin", username, token), 429, 30002);
         assertCode(browser.login("h5", username, browser.csrf("h5")), 200, 40000);
         for (int attempt = 0; attempt < 30; attempt++) {
-            assertThat(limiter.allow("H5", username, "test-source-" + username)).isTrue();
+            assertThat(loginRateLimiter.allow("H5", username, "test-source-" + username)).isTrue();
         }
-        assertThat(limiter.allow("H5", username, "test-source-" + username)).isFalse();
+        assertThat(loginRateLimiter.allow("H5", username, "test-source-" + username)).isFalse();
     }
 
     /**
@@ -140,32 +185,32 @@ class AuthenticationIntegrationTests {
      */
     @Test
     void concurrentStatusChangesPreserveTheLastSuperAdmin() throws Exception {
-        List<Long> original = jdbc.queryForList("SELECT DISTINCT u.id FROM admin_user u JOIN admin_user_role ur "
-                + "ON ur.user_id=u.id JOIN admin_role r ON r.id=ur.role_id WHERE r.code='SUPER_ADMIN' AND u.status=1", Long.class);
-        long firstId = com.baomidou.mybatisplus.core.toolkit.IdWorker.getId();
-        long secondId = com.baomidou.mybatisplus.core.toolkit.IdWorker.getId();
-        String hash = jdbc.queryForObject("SELECT password_hash FROM admin_user WHERE username='test_super'", String.class);
+        List<Long> original = jdbcTemplate.queryForList("SELECT DISTINCT u.id FROM shiwu_admin_user u JOIN shiwu_admin_user_role ur "
+                + "ON ur.user_id=u.id JOIN shiwu_admin_role r ON r.id=ur.role_id WHERE r.code='SUPER_ADMIN' AND u.status=1", Long.class);
+        long firstId = IdGenerator.nextId();
+        long secondId = IdGenerator.nextId();
+        String hash = jdbcTemplate.queryForObject("SELECT password_hash FROM shiwu_admin_user WHERE username='test_super'", String.class);
         for (long id : new long[]{firstId, secondId}) {
-            jdbc.update("INSERT INTO admin_user(id,username,password_hash,display_name,status,auth_version) VALUES(?,?,?,?,1,0)",
+            jdbcTemplate.update("INSERT INTO shiwu_admin_user(id,username,password_hash,display_name,status,auth_version) VALUES(?,?,?,?,1,0)",
                     id, "parallel_" + id, hash, "并发保护测试");
-            jdbc.update("INSERT INTO admin_user_role(id,user_id,role_id) VALUES(?,?,3)",
-                    com.baomidou.mybatisplus.core.toolkit.IdWorker.getId(), id);
+            jdbcTemplate.update("INSERT INTO shiwu_admin_user_role(id,user_id,role_id) VALUES(?,?,3)",
+                    IdGenerator.nextId(), id);
         }
         try {
             for (Long id : original) {
-                jdbc.update("UPDATE admin_user SET status=0 WHERE id=?", id);
+                jdbcTemplate.update("UPDATE shiwu_admin_user SET status=0 WHERE id=?", id);
             }
             var one = java.util.concurrent.CompletableFuture.supplyAsync(() -> changeStatusResult(secondId, firstId));
             var two = java.util.concurrent.CompletableFuture.supplyAsync(() -> changeStatusResult(firstId, secondId));
             assertThat(List.of(one.get(), two.get())).containsExactlyInAnyOrder(0, 30003);
-            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM admin_user WHERE id IN (?,?) AND status=1", Long.class,
+            assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM shiwu_admin_user WHERE id IN (?,?) AND status=1", Long.class,
                     firstId, secondId)).isEqualTo(1L);
         } finally {
             for (Long id : original) {
-                jdbc.update("UPDATE admin_user SET status=1 WHERE id=?", id);
+                jdbcTemplate.update("UPDATE shiwu_admin_user SET status=1 WHERE id=?", id);
             }
-            jdbc.update("DELETE FROM admin_user_role WHERE user_id IN (?,?)", firstId, secondId);
-            jdbc.update("DELETE FROM admin_user WHERE id IN (?,?)", firstId, secondId);
+            jdbcTemplate.update("DELETE FROM shiwu_admin_user_role WHERE user_id IN (?,?)", firstId, secondId);
+            jdbcTemplate.update("DELETE FROM shiwu_admin_user WHERE id IN (?,?)", firstId, secondId);
         }
     }
 
@@ -174,7 +219,7 @@ class AuthenticationIntegrationTests {
      */
     private int changeStatusResult(long operatorId, long targetId) {
         try {
-            management.changeStatus(Long.toString(operatorId), Long.toString(targetId), 0, "parallel-test");
+            adminManagementService.changeStatus(Long.toString(operatorId), Long.toString(targetId), 0, "parallel-test");
             return 0;
         } catch (com.shiwu.mall.common.exception.BusinessException exception) {
             return exception.getErrorCode().getCode();
@@ -192,16 +237,16 @@ class AuthenticationIntegrationTests {
         assertCode(browser.login("admin", "operator", token), 200, 0);
         String id = browser.sessionId("admin");
         assertThat(id).isNotEqualTo(oldId);
-        assertThat(adminSessions.findById(oldId)).isNull();
+        assertThat(adminSessionRepository.findById(oldId)).isNull();
         JSONObject me = assertCode(browser.send("GET", "/api/admin/auth/me", null, null), 200, 0).getJSONObject("data");
         assertThat(me.getJSONArray("roleCodes").length()).isEqualTo(1);
         assertThat(me.getJSONArray("roleCodes").getString(0)).isEqualTo("OPERATOR");
-        assertThat(adminSessions.findByPrincipalName("ADMIN:" + me.getString("id"))).containsKey(id);
+        assertThat(adminSessionRepository.findByPrincipalName("ADMIN:" + me.getString("id"))).containsKey(id);
         String cookieValue = browser.cookie("admin");
         HttpResponse<String> replay = HttpClient.newHttpClient().send(HttpRequest.newBuilder(uri("/api/h5/auth/me"))
                 .header("Cookie", "SHIWU_H5_SESSION=" + cookieValue).GET().build(), HttpResponse.BodyHandlers.ofString());
         assertCode(replay, 401, 10002);
-        assertThat(h5Sessions.findById(id)).isNull();
+        assertThat(h5SessionRepository.findById(id)).isNull();
     }
 
     /**
@@ -282,9 +327,9 @@ class AuthenticationIntegrationTests {
         try {
             assertCode(supervisor.send("POST", "/api/admin/account/change-status", "{\"userId\":\"" + id + "\",\"status\":0}", token), 200, 0);
             assertCode(target.send("GET", "/api/admin/auth/me", null, null), 401, 10002);
-            assertThat(adminSessions.findByPrincipalName("ADMIN:" + id)).isEmpty();
+            assertThat(adminSessionRepository.findByPrincipalName("ADMIN:" + id)).isEmpty();
         } finally {
-            jdbc.update("UPDATE admin_user SET status=1,auth_version=auth_version+1 WHERE id=?", id);
+            jdbcTemplate.update("UPDATE shiwu_admin_user SET status=1,auth_version=auth_version+1 WHERE id=?", id);
         }
     }
 
@@ -296,9 +341,9 @@ class AuthenticationIntegrationTests {
         Browser browser = browser();
         assertCode(browser.login("admin", "admin", browser.csrf("admin")), 200, 0);
         String id = assertCode(browser.send("GET", "/api/admin/auth/me", null, null), 200, 0).getJSONObject("data").getString("id");
-        jdbc.update("UPDATE admin_user SET auth_version=auth_version+1 WHERE id=?", id);
+        jdbcTemplate.update("UPDATE shiwu_admin_user SET auth_version=auth_version+1 WHERE id=?", id);
         assertCode(browser.send("GET", "/api/admin/account/page", null, null), 401, 10002);
-        assertThat(adminSessions.findByPrincipalName("ADMIN:" + id)).isEmpty();
+        assertThat(adminSessionRepository.findByPrincipalName("ADMIN:" + id)).isEmpty();
     }
 
     /**
@@ -310,11 +355,11 @@ class AuthenticationIntegrationTests {
         assertCode(browser.login("admin", "operator", browser.csrf("admin")), 200, 0);
         String id = assertCode(browser.send("GET", "/api/admin/auth/me", null, null), 200, 0).getJSONObject("data").getString("id");
         try {
-            permissions.revokePermission(1, 1);
-            assertThat(adminSessions.findByPrincipalName("ADMIN:" + id)).isEmpty();
+            adminPermissionService.revokePermission(1, 1);
+            assertThat(adminSessionRepository.findByPrincipalName("ADMIN:" + id)).isEmpty();
             assertCode(browser.send("GET", "/api/admin/workbench/summary", null, null), 401, 10002);
         } finally {
-            jdbc.update("INSERT INTO admin_role_permission(id,role_id,permission_id) VALUES(1,1,1)");
+            jdbcTemplate.update("INSERT INTO shiwu_admin_role_permission(id,role_id,permission_id) VALUES(1,1,1)");
         }
     }
 
@@ -325,17 +370,17 @@ class AuthenticationIntegrationTests {
     void idleAndAbsoluteExpiryAreBothEnforced() throws Exception {
         Browser browser = browser();
         assertCode(browser.login("admin", "operator", browser.csrf("admin")), 200, 0);
-        var session = adminSessions.findById(browser.sessionId("admin"));
+        var session = adminSessionRepository.findById(browser.sessionId("admin"));
         session.setMaxInactiveInterval(Duration.ofSeconds(1));
         session.setLastAccessedTime(Instant.now().minusSeconds(5));
-        adminSessions.save(session);
+        adminSessionRepository.save(session);
         assertCode(browser.send("GET", "/api/admin/auth/me", null, null), 401, 10002);
         assertCode(browser.login("admin", "operator", browser.csrf("admin")), 200, 0);
-        session = adminSessions.findById(browser.sessionId("admin"));
-        SecurityContext context = session.getAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY);
-        ((SessionPrincipal) context.getAuthentication().getPrincipal()).setLoginAt(Instant.now().minus(Duration.ofHours(9)));
-        session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, context);
-        adminSessions.save(session);
+        session = adminSessionRepository.findById(browser.sessionId("admin"));
+        SecurityContext applicationContext = session.getAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY);
+        ((SessionPrincipal) applicationContext.getAuthentication().getPrincipal()).setLoginAt(Instant.now().minus(Duration.ofHours(9)));
+        session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, applicationContext);
+        adminSessionRepository.save(session);
         assertCode(browser.send("GET", "/api/admin/auth/me", null, null), 401, 10002);
     }
 
@@ -352,7 +397,7 @@ class AuthenticationIntegrationTests {
         var one = java.util.concurrent.CompletableFuture.supplyAsync(() -> uncheckedRegister(first, username.toUpperCase(), firstToken));
         var two = java.util.concurrent.CompletableFuture.supplyAsync(() -> uncheckedRegister(second, " " + username + " ", secondToken));
         assertThat(List.of(one.get(), two.get())).containsExactlyInAnyOrder(0, 40001);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM member_user WHERE username=?", Long.class, username)).isEqualTo(1L);
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM shiwu_member_user WHERE username=?", Long.class, username)).isEqualTo(1L);
         assertCode(first.send("POST", "/api/h5/auth/register", "{\"username\":\"valid_name\",\"password\":\"short\"}", firstToken), 400, 10000);
     }
 
@@ -380,7 +425,7 @@ class AuthenticationIntegrationTests {
      * 按端返回仓库
      */
     private RedisIndexedSessionRepository repository(String realm) {
-        return "admin".equals(realm) ? adminSessions : h5Sessions;
+        return "admin".equals(realm) ? adminSessionRepository : h5SessionRepository;
     }
 
     /**

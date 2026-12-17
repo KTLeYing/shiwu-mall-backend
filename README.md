@@ -1,4 +1,5 @@
 # shiwu-mall-backend
+
 拾物商城-后端
 
 ## 当前实现
@@ -7,11 +8,27 @@
 - 已提供首次前后端联调的 Hello 接口。
 - 公共基础能力包含统一响应、通用错误码、业务异常、全局异常处理、参数校验、请求编号和统一请求响应日志。
 - 本阶段使用现有 Java 17，原设计方案中的 Java 21 留待后续升级。
-- 已接入 MySQL、MyBatis-Plus、Flyway、Redis、Spring Security 与两端独立 Session 登录和 RBAC。
+- 已接入 MySQL、MyBatis-Plus、Redis、Spring Security 与两端独立 Session 登录和 RBAC。
 
 ## 启动
 
-先准备 MySQL 8 数据库和 Redis。应用会自动执行 Flyway 七表迁移与角色、权限、菜单初始化，SQL 不写密码。Redis 账号需要会话读写、发布订阅及 `CONFIG GET/SET notify-keyspace-events` 权限，以支持两套仓库的过期事件及索引清理。
+先准备 MySQL 8 数据库和 Redis，在目标数据库中依次手动执行以下脚本，再启动应用：
+
+1. [authentication_schema.sql](src/main/resources/db/authentication_schema.sql)：创建七张登录鉴权表
+2. [authentication_init.sql](src/main/resources/db/authentication_init.sql)：初始化三个角色、权限、菜单及角色权限关系，SQL 不写密码
+
+脚本使用普通文件名，不使用版本号、migration 目录或 Flyway。正常环境配置 `spring.sql.init.mode=never`，启动时不自动执行 SQL，也不自动重命名或删除旧表。脚本只供首次初始化空库，不应在已有数据的库中重复执行；已有旧表需另行核对并迁移数据。
+
+表名统一为 `shiwu_模块_具体用途`。主键 `id` 非空，其他字段允许 NULL 并设置默认值；不创建外键，关联校验由业务负责，保留唯一索引和必要查询索引。所有表包含 `create_time`、`update_time`、`create_by`、`update_by`，时间默认当前时间，更新由业务显式维护。管理员初始化审计人为 SYSTEM，会员注册审计人为会员 ID，账号状态变更记录实际操作人。菜单 `parent_id=0` 表示根节点。
+
+业务新增数据时统一使用 `com.shiwu.mall.common.util.IdGenerator.nextId()` 生成 `Long` 主键，内部复用 MyBatis-Plus 的共享雪花生成器，数据库使用 `BIGINT`，不使用自增；接口对外 ID 仍转换为字符串。内置角色、权限和菜单的初始化 SQL 保留固定 ID，维持关联数据一致。多实例部署前需统一分配互不冲突的雪花节点编号，不能仅依赖默认节点识别。
+
+```java
+Long id = IdGenerator.nextId();
+user.setId(id);
+```
+
+Redis 账号需要会话读写、发布订阅及 `CONFIG GET/SET notify-keyspace-events` 权限，以支持两套仓库的过期事件及索引清理。
 
 在后端工作目录创建已经被 Git 忽略的 `application-local.yml`，配置模板如下，实际凭据仅填写本地文件：
 
@@ -59,23 +76,23 @@ java -version
 .\mvnw.cmd spring-boot:run '-Dspring-boot.run.testClasspath=all' '-Dspring-boot.run.profiles=test' '-Dspring-boot.run.arguments=--server.port=8081'
 ```
 
-该模式采用 H2 内存库和 Redis 15 号库的随机隔离键，重启数据库内容丢失，只用于测试，不能作为生产启动方式或 MySQL 已通过的证据。测试账号与测试密码见 `src/test/resources/application-test.yml`，不会打包进生产 JAR。
+该模式通过 Spring SQL 初始化器自动加载同一套普通 SQL，采用独立 H2 内存库和 Redis 15 号库的随机隔离键，重启数据库内容丢失，只用于测试，不能作为生产启动方式或 MySQL 已通过的证据。测试账号与测试密码见 `src/test/resources/application-test.yml`，不会打包进生产 JAR。
 
 ## 登录鉴权接口
 
 两端先 GET `/api/admin/auth/csrf` 或 `/api/h5/auth/csrf`，读取 `data.headerName`、`data.token` 并原样放入写请求头。Token 保持 Spring Security 默认 XOR 掩码；登录、注册、退出及写操作均验证 CSRF。登录和退出后重新读取 Token，旧 Token 失效，写请求不会自动重放。
 
-| 方法 | Admin 路径 | 说明 |
-| --- | --- | --- |
-| GET | `/api/admin/auth/csrf` | 匿名获取当前端 CSRF |
-| POST | `/api/admin/auth/login` | `{username,password}`，成功返回管理员身份 |
-| POST | `/api/admin/auth/logout` | 仅退出当前端当前会话 |
-| GET | `/api/admin/auth/me` | `{id,username,displayName,roleCodes,permissionCodes}` |
-| GET | `/api/admin/auth/menus` | 菜单数组，路由白名单 `workbench /`、`accounts /accounts`、`roles /roles` |
-| GET | `/api/admin/workbench/summary` | `workbench:read`，返回管理员总数、启用数与角色数 |
-| GET | `/api/admin/account/page?page=1&pageSize=20` | `admin:user:read`，返回 `{records,total,page,pageSize}` |
-| POST | `/api/admin/account/change-status` | `admin:user:status`，`{userId:string,status:0或1}` |
-| GET | `/api/admin/role/list` | `admin:role:read`，角色与权限数组 |
+| 方法 | Admin 路径                                   | 说明                                                                     |
+| ---- | -------------------------------------------- | ------------------------------------------------------------------------ |
+| GET  | `/api/admin/auth/csrf`                       | 匿名获取当前端 CSRF                                                      |
+| POST | `/api/admin/auth/login`                      | `{username,password}`，成功返回管理员身份                                |
+| POST | `/api/admin/auth/logout`                     | 仅退出当前端当前会话                                                     |
+| GET  | `/api/admin/auth/me`                         | `{id,username,displayName,roleCodes,permissionCodes}`                    |
+| GET  | `/api/admin/auth/menus`                      | 菜单数组，路由白名单 `workbench /`、`accounts /accounts`、`roles /roles` |
+| GET  | `/api/admin/workbench/summary`               | `workbench:read`，返回管理员总数、启用数与角色数                         |
+| GET  | `/api/admin/account/page?page=1&pageSize=20` | `admin:user:read`，返回 `{records,total,page,pageSize}`                  |
+| POST | `/api/admin/account/change-status`           | `admin:user:status`，`{userId:string,status:0或1}`                       |
+| GET  | `/api/admin/role/list`                       | `admin:role:read`，角色与权限数组                                        |
 
 H5 提供同类 `/api/h5/auth/csrf`、`login`、`logout`、`me`，并增加 POST `/api/h5/auth/register`，正文 `{username,password,nickname?}`，注册后主动登录；`me` 返回 `{id,username,nickname}`。所有对外账号、角色、菜单 ID 均为字符串。账号状态变更的 userId 须为不带前导零的正整数，且不能超过 Java Long 最大值。
 
@@ -137,20 +154,45 @@ Invoke-RestMethod -Uri 'http://127.0.0.1:8080/api/h5/test/hello'
 
 ```text
 src/main/java/com/shiwu/mall/
-├── ShiwuMallBackendApplication.java   # 启动类，扫描下级包中的组件
+├── ShiwuMallBackendApplication.java
 ├── common/
-│   ├── response/                      # ApiResponse、字段校验错误结构
-│   ├── exception/                     # ErrorCode、通用错误码、BusinessException、全局处理
-│   └── web/                           # 请求编号、统一接口日志、脱敏、Servlet 错误兜底
+│   ├── config/                        # 公共 Web、认证链、双 Session 配置
+│   ├── controller/                    # 全局 Servlet 错误入口
+│   ├── dto/request/                   # 共用登录请求
+│   ├── dto/vo/                        # CsrfVO、校验错误 VO
+│   ├── exception/                     # ErrorCode、CommonErrorCode、公共异常及全局处理
+│   ├── response/                      # ApiResponse 基础响应容器
+│   ├── security/                      # 公共会话与认证流程
+│   ├── util/                          # IdGenerator
+│   └── web/                           # 请求编号、访问日志与脱敏
+├── admin/
+│   ├── controller/admin/              # 管理端登录、账号及角色接口
+│   ├── service/                       # 管理员认证、管理及权限服务
+│   ├── dto/request/                   # ChangeStatusRequest
+│   ├── dto/vo/                        # AdminMeVO、AccountVO、PageVO 等
+│   ├── entity/                        # AdminUser
+│   ├── mapper/                        # AdminUserMapper
+│   ├── exception/                     # AdminErrorCode
+│   ├── config/                        # 管理员初始化
+│   └── security/                      # AdminPrincipal
+├── member/
+│   ├── controller/h5/                 # 会员注册登录接口
+│   ├── service/                       # 会员认证与注册服务
+│   ├── dto/request/                   # RegisterRequest
+│   ├── dto/vo/                        # MemberMeVO
+│   ├── entity/                        # MemberUser
+│   ├── mapper/                        # MemberUserMapper
+│   ├── exception/                     # MemberErrorCode
+│   └── security/                      # MemberPrincipal
 └── test/
-    ├── controller/HelloController.java # 请求路径映射与接口实现
-    ├── dto/HelloResponse.java          # 返回给前端的数据结构
-    └── exception/TestErrorCode.java    # 由 test 模块独立维护的错误码示例
-src/main/resources/application.yml    # 应用名与服务端口
-src/test/java/com/shiwu/mall/test/HelloEndpointTests.java
+    ├── controller/h5/HelloController.java
+    ├── dto/vo/HelloVO.java
+    └── exception/TestErrorCode.java
 ```
 
-`@RestController` 让返回对象序列化为 JSON；类上的 `/api/h5/test` 与方法上的 `/hello` 组合成完整路径。`HelloResponse` 是业务数据，放在统一 `ApiResponse<HelloResponse>` 的 `data` 内。
+`@RestController` 让返回对象序列化为 JSON；类上的 `/api/h5/test` 与方法上的 `/hello` 组合成完整路径。`HelloVO` 是业务数据，放在统一 `ApiResponse<HelloVO>` 的 `data` 内。
+
+业务模块按职责分层：`controller.h5`、`controller.admin`、`service`、`dto.request`、`dto.vo`、`entity`、`mapper`、`exception`，以及按需创建的 `enums`、`constant`、`config`。ErrorCode 契约及实现属于异常体系，归入对应模块的 `exception` 包；`enums` 只放业务枚举。Service 直接使用具体类，不额外建立接口和 impl；公共认证策略契约 `RealmAccountService` 保留，供独立身份域接入。业务响应及嵌套响应数据使用 `XxxVO`，请求体使用 `XxxRequest`，基础响应容器单独使用 `common.response.ApiResponse<T>`，数据库实体不直接返回前端
 
 ## 公共响应与模块错误码
 
@@ -263,6 +305,10 @@ Spring Security 的认证、授权和 CSRF 边界通过独立处理器输出同�
 ## 代码规范
 
 DTO 使用普通字段和 Lombok `@Data`，不使用 `record`。类和方法添加简单的中文多行 JavaDoc，注释末尾不加句号；类体开头留空行，字段之间留空行。`if`、循环等代码块始终添加 `{}`。后续维护约定见本目录的 `AGENTS.md`。
+
+纯依赖注入使用 `@RequiredArgsConstructor` 和 `final` 字段，字段使用明确名称，例如 `LoginFlow loginFlow`、`AdminPermissionService adminPermissionService`、`JdbcTemplate jdbcTemplate`、`PasswordEncoder passwordEncoder`。带初始化、校验、父类调用或 `@Value` 参数的构造方法保留必要逻辑。两端会话仓库的字段保留 `@Qualifier`，由 `lombok.config` 将其复制到生成的构造参数，确保分别注入正确仓库。
+
+VO 局部变量使用对应类型名，例如 `CsrfVO csrfVO`、`SummaryVO summaryVO`、`PageVO pageVO`，简单上下文也可使用 `vo`；VO 集合使用 `menuVOs` 等名称。DTO、实体及基础响应类的字段添加中文多行 JavaDoc，按需说明状态值、ID 表示方式及关键约束，注释放在字段注解之前，末尾不加句号。
 
 ## 验证与打包
 

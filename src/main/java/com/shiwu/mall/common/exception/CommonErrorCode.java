@@ -1,5 +1,6 @@
 package com.shiwu.mall.common.exception;
 
+
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 

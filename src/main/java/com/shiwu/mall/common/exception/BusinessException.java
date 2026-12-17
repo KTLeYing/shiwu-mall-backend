@@ -1,8 +1,8 @@
 package com.shiwu.mall.common.exception;
 
-import lombok.Getter;
-
 import java.util.Objects;
+
+import lombok.Getter;
 
 /**
  * 承载模块错误码的通用业务异常

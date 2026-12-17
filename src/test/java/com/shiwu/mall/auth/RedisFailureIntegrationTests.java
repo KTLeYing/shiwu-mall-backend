@@ -1,14 +1,17 @@
 package com.shiwu.mall.auth;
 
-import java.net.URI;
 import java.net.CookieManager;
 import java.net.CookiePolicy;
+import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.UUID;
+
+import com.shiwu.mall.common.security.LoginRateLimiter;
+
 import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -17,7 +20,7 @@ import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.session.data.redis.RedisIndexedSessionRepository;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
-import com.shiwu.mall.common.security.LoginRateLimiter;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
@@ -33,17 +36,17 @@ class RedisFailureIntegrationTests {
     private int port;
 
     @MockitoSpyBean(name = "adminSessionRepository")
-    private RedisIndexedSessionRepository sessions;
+    private RedisIndexedSessionRepository adminSessionRepository;
 
     @MockitoSpyBean
-    private LoginRateLimiter limiter;
+    private LoginRateLimiter loginRateLimiter;
 
     /**
      * 会话加载失败不能退回匿名成功或重定向
      */
     @Test
     void sessionDependencyFailureIsSafeServiceUnavailable() throws Exception {
-        doThrow(new RedisConnectionFailureException("private-dependency-detail")).when(sessions).findById(anyString());
+        doThrow(new RedisConnectionFailureException("private-dependency-detail")).when(adminSessionRepository).findById(anyString());
         String cookie = Base64.getEncoder().encodeToString(UUID.randomUUID().toString().getBytes(StandardCharsets.UTF_8));
         HttpResponse<String> response = HttpClient.newHttpClient().send(HttpRequest.newBuilder(
                 URI.create("http://localhost:" + port + "/api/admin/auth/me"))
@@ -61,7 +64,7 @@ class RedisFailureIntegrationTests {
         HttpResponse<String> csrf = client.send(HttpRequest.newBuilder(
                 URI.create("http://localhost:" + port + "/api/admin/auth/csrf")).GET().build(), HttpResponse.BodyHandlers.ofString());
         String token = new JSONObject(csrf.body()).getJSONObject("data").getString("token");
-        doThrow(new RedisConnectionFailureException("private-dependency-detail")).when(limiter).allow(anyString(), anyString(), anyString());
+        doThrow(new RedisConnectionFailureException("private-dependency-detail")).when(loginRateLimiter).allow(anyString(), anyString(), anyString());
         HttpResponse<String> response = client.send(HttpRequest.newBuilder(
                 URI.create("http://localhost:" + port + "/api/admin/auth/login"))
                 .header("X-CSRF-TOKEN", token).header("Content-Type", "application/json")
@@ -69,7 +72,7 @@ class RedisFailureIntegrationTests {
                 HttpResponse.BodyHandlers.ofString());
         assertFailure(response);
         for (var cookie : cookies.getCookieStore().getCookies()) {
-            sessions.deleteById(new String(Base64.getDecoder().decode(cookie.getValue()), StandardCharsets.UTF_8));
+            adminSessionRepository.deleteById(new String(Base64.getDecoder().decode(cookie.getValue()), StandardCharsets.UTF_8));
         }
     }
 

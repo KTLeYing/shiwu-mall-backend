@@ -1,7 +1,11 @@
 package contract.fixture;
 
+import java.io.IOException;
+import java.util.Map;
+
 import com.shiwu.mall.common.exception.BusinessException;
 import com.shiwu.mall.test.exception.TestErrorCode;
+
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Valid;
@@ -21,9 +25,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
-
-import java.io.IOException;
-import java.util.Map;
 
 /**
  * 提供仅在测试环境注册的异常与日志验证接口

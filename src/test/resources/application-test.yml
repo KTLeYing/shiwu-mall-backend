@@ -2,11 +2,17 @@ spring:
   config:
     import: ""
   datasource:
-    url: jdbc:h2:mem:shiwu_auth;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+    url: jdbc:h2:mem:shiwu_auth_${random.uuid};MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
     username: sa
     password: ""
     hikari:
       connection-init-sql: ""
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/authentication_schema.sql
+      data-locations: classpath:db/authentication_init.sql
+      encoding: UTF-8
   data:
     redis:
       host: 127.0.0.1

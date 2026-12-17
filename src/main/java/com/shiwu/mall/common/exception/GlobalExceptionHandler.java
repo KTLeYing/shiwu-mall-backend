@@ -1,9 +1,13 @@
 package com.shiwu.mall.common.exception;
 
+import java.util.Comparator;
+import java.util.List;
+
+import com.shiwu.mall.common.dto.vo.FieldViolationVO;
+import com.shiwu.mall.common.dto.vo.ValidationErrorVO;
 import com.shiwu.mall.common.response.ApiResponse;
-import com.shiwu.mall.common.response.FieldViolation;
-import com.shiwu.mall.common.response.ValidationErrorData;
 import com.shiwu.mall.common.web.RequestIdFilter;
+
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
@@ -20,9 +24,6 @@ import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
-
-import java.util.Comparator;
-import java.util.List;
 
 /**
  * 统一处理业务异常、参数校验及系统异常
@@ -70,10 +71,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ConstraintViolationException.class)
     public ResponseEntity<Object> handleConstraintViolation(ConstraintViolationException exception,
                                                             WebRequest request) {
-        List<FieldViolation> fields = exception.getConstraintViolations().stream()
-                .map(violation -> new FieldViolation(violation.getPropertyPath().toString(), violation.getMessage()))
+        List<FieldViolationVO> fieldViolationVOs = exception.getConstraintViolations().stream()
+                .map(violation -> new FieldViolationVO(violation.getPropertyPath().toString(), violation.getMessage()))
                 .toList();
-        return validationResponse(fields, new HttpHeaders(), request);
+        return validationResponse(fieldViolationVOs, new HttpHeaders(), request);
     }
 
     /**
@@ -93,13 +94,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException exception,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        List<FieldViolation> fields = exception.getBindingResult().getAllErrors().stream()
+        List<FieldViolationVO> fieldViolationVOs = exception.getBindingResult().getAllErrors().stream()
                 .map(error -> {
                     String field = error instanceof FieldError fieldError ? fieldError.getField() : "request";
                     String message = error.getDefaultMessage() == null ? "参数不合法" : error.getDefaultMessage();
-                    return new FieldViolation(field, message);
+                    return new FieldViolationVO(field, message);
                 }).toList();
-        return validationResponse(fields, headers, request);
+        return validationResponse(fieldViolationVOs, headers, request);
     }
 
     /**
@@ -111,13 +112,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         if (exception.isForReturnValue()) {
             return handleExceptionInternal(exception, null, headers, status, request);
         }
-        List<FieldViolation> fields = exception.getParameterValidationResults().stream()
+        List<FieldViolationVO> fieldViolationVOs = exception.getParameterValidationResults().stream()
                 .flatMap(result -> result.getResolvableErrors().stream().map(error -> {
                     String name = result.getMethodParameter().getParameterName();
                     String message = error.getDefaultMessage() == null ? "参数不合法" : error.getDefaultMessage();
-                    return new FieldViolation(name == null ? "request" : name, message);
+                    return new FieldViolationVO(name == null ? "request" : name, message);
                 })).toList();
-        return validationResponse(fields, headers, request);
+        return validationResponse(fieldViolationVOs, headers, request);
     }
 
     /**
@@ -141,16 +142,16 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     /**
      * 对字段错误去重排序，并返回统一校验响应
      */
-    private ResponseEntity<Object> validationResponse(List<FieldViolation> fields,
+    private ResponseEntity<Object> validationResponse(List<FieldViolationVO> fieldViolationVOs,
                                                        HttpHeaders headers, WebRequest request) {
-        List<FieldViolation> sorted = fields.stream().distinct()
-                .sorted(Comparator.comparing(FieldViolation::getField).thenComparing(FieldViolation::getMessage))
+        List<FieldViolationVO> sortedFieldViolationVOs = fieldViolationVOs.stream().distinct()
+                .sorted(Comparator.comparing(FieldViolationVO::getField).thenComparing(FieldViolationVO::getMessage))
                 .toList();
         HttpServletRequest servletRequest = ((ServletWebRequest) request).getRequest();
         log.warn("[参数校验处理]请求参数校验失败, method={}, path={}, fields={}",
                 servletRequest.getMethod(), servletRequest.getRequestURI(),
-                sorted.stream().map(FieldViolation::getField).toList());
-        return errorResponse(CommonErrorCode.VALIDATION_ERROR, new ValidationErrorData(sorted),
+                sortedFieldViolationVOs.stream().map(FieldViolationVO::getField).toList());
+        return errorResponse(CommonErrorCode.VALIDATION_ERROR, new ValidationErrorVO(sortedFieldViolationVOs),
                 headers, HttpStatus.BAD_REQUEST, request);
     }
 

@@ -11,13 +11,16 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+
+import com.shiwu.mall.admin.service.AdminAccountService;
+import com.shiwu.mall.admin.service.AdminPermissionService;
+import com.shiwu.mall.common.exception.BusinessException;
+import com.shiwu.mall.common.security.SessionPrincipal;
+import com.shiwu.mall.common.util.IdGenerator;
+
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.AppenderBase;
-import com.shiwu.mall.admin.auth.AdminAccountService;
-import com.shiwu.mall.admin.permission.AdminPermissionService;
-import com.shiwu.mall.common.exception.BusinessException;
-import com.shiwu.mall.common.security.SessionPrincipal;
 import org.json.JSONObject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,6 +33,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.session.data.redis.RedisIndexedSessionRepository;
 import org.springframework.test.context.ActiveProfiles;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -46,20 +50,20 @@ class SecurityReviewRegressionTests {
     private int port;
 
     @Autowired
-    private JdbcTemplate jdbc;
+    private JdbcTemplate jdbcTemplate;
 
     @Autowired
-    private AdminPermissionService permissions;
+    private AdminPermissionService adminPermissionService;
 
     @Autowired
-    private AdminAccountService accounts;
+    private AdminAccountService adminAccountService;
 
     @Autowired
-    private com.shiwu.mall.admin.account.AdminManagementService management;
+    private com.shiwu.mall.admin.service.AdminManagementService adminManagementService;
 
     @Autowired
     @Qualifier("adminSessionRepository")
-    private RedisIndexedSessionRepository sessions;
+    private RedisIndexedSessionRepository adminSessionRepository;
 
     private final List<Browser> browsers = new ArrayList<>();
 
@@ -87,7 +91,7 @@ class SecurityReviewRegressionTests {
         for (Browser browser : browsers) {
             for (var cookie : browser.cookies.getCookieStore().getCookies()) {
                 if (!cookie.getValue().isBlank()) {
-                    sessions.deleteById(new String(Base64.getDecoder().decode(cookie.getValue()), StandardCharsets.UTF_8));
+                    adminSessionRepository.deleteById(new String(Base64.getDecoder().decode(cookie.getValue()), StandardCharsets.UTF_8));
                 }
             }
         }
@@ -101,17 +105,17 @@ class SecurityReviewRegressionTests {
         try {
             for (long permissionId = 1; permissionId <= 4; permissionId++) {
                 final long target = permissionId;
-                assertThatThrownBy(() -> permissions.revokePermission(3, target))
+                assertThatThrownBy(() -> adminPermissionService.revokePermission(3, target))
                         .isInstanceOfSatisfying(BusinessException.class,
                                 exception -> assertThat(exception.getErrorCode().getCode()).isEqualTo(30005));
             }
-            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM admin_role_permission WHERE role_id=3", Long.class)).isEqualTo(4L);
+            assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM shiwu_admin_role_permission WHERE role_id=3", Long.class)).isEqualTo(4L);
         } finally {
             for (long permissionId = 1; permissionId <= 4; permissionId++) {
-                Long count = jdbc.queryForObject("SELECT COUNT(*) FROM admin_role_permission WHERE role_id=3 AND permission_id=?",
+                Long count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM shiwu_admin_role_permission WHERE role_id=3 AND permission_id=?",
                         Long.class, permissionId);
                 if (count != null && count == 0) {
-                    jdbc.update("INSERT INTO admin_role_permission(id,role_id,permission_id) VALUES(?,3,?)", permissionId + 3, permissionId);
+                    jdbcTemplate.update("INSERT INTO shiwu_admin_role_permission(id,role_id,permission_id) VALUES(?,3,?)", permissionId + 3, permissionId);
                 }
             }
         }
@@ -124,15 +128,15 @@ class SecurityReviewRegressionTests {
     void disabledOnlyRolePreventsLoginAndSessionCreation() throws Exception {
         Browser browser = browser();
         String token = browser.csrf();
-        Long id = jdbc.queryForObject("SELECT id FROM admin_user WHERE username='operator'", Long.class);
+        Long id = jdbcTemplate.queryForObject("SELECT id FROM shiwu_admin_user WHERE username='operator'", Long.class);
         try {
-            jdbc.update("UPDATE admin_role SET status=0 WHERE id=1");
+            jdbcTemplate.update("UPDATE shiwu_admin_role SET status=0 WHERE id=1");
             JSONObject response = new JSONObject(browser.send("POST", "/api/admin/auth/login", credentials("operator"), token, null).body());
             assertThat(response.getInt("code")).isEqualTo(30000);
-            assertThat(sessions.findByPrincipalName("ADMIN:" + id)).isEmpty();
+            assertThat(adminSessionRepository.findByPrincipalName("ADMIN:" + id)).isEmpty();
             assertThat(browser.send("GET", "/api/admin/auth/me", null, null, null).statusCode()).isEqualTo(401);
         } finally {
-            jdbc.update("UPDATE admin_role SET status=1 WHERE id=1");
+            jdbcTemplate.update("UPDATE shiwu_admin_role SET status=1 WHERE id=1");
         }
     }
 
@@ -141,12 +145,12 @@ class SecurityReviewRegressionTests {
      */
     @Test
     void removingAllEffectiveRolesInvalidatesExistingPrincipal() {
-        SessionPrincipal principal = accounts.authenticate("operator", "TestOnlyPassword!23");
+        SessionPrincipal principal = adminAccountService.authenticate("operator", "TestOnlyPassword!23");
         try {
-            jdbc.update("UPDATE admin_role SET status=0 WHERE id=1");
-            assertThat(accounts.isCurrent(principal)).isFalse();
+            jdbcTemplate.update("UPDATE shiwu_admin_role SET status=0 WHERE id=1");
+            assertThat(adminAccountService.isCurrent(principal)).isFalse();
         } finally {
-            jdbc.update("UPDATE admin_role SET status=1 WHERE id=1");
+            jdbcTemplate.update("UPDATE shiwu_admin_role SET status=1 WHERE id=1");
         }
     }
 
@@ -165,15 +169,15 @@ class SecurityReviewRegressionTests {
             menu(8107, 8106L, "不可见孩子", "admin:role:read", 1);
             menu(8108, null, "循环甲", null, 1);
             menu(8109, 8108L, "循环乙", "workbench:read", 1);
-            jdbc.update("UPDATE admin_menu SET parent_id=8109 WHERE id=8108");
-            var result = permissions.menus(List.of("workbench:read"));
+            jdbcTemplate.update("UPDATE shiwu_admin_menu SET parent_id=8109 WHERE id=8108");
+            var result = adminPermissionService.menus(List.of("workbench:read"));
             assertThat(result.stream().map(item -> item.getId())).containsExactly("1", "8101");
             var directory = result.get(1);
             assertThat(directory.getChildren()).hasSize(1);
             assertThat(directory.getChildren().get(0).getId()).isEqualTo("8102");
         } finally {
-            jdbc.update("UPDATE admin_menu SET parent_id=NULL WHERE id BETWEEN 8101 AND 8109");
-            jdbc.update("DELETE FROM admin_menu WHERE id BETWEEN 8101 AND 8109");
+            jdbcTemplate.update("UPDATE shiwu_admin_menu SET parent_id=NULL WHERE id BETWEEN 8101 AND 8109");
+            jdbcTemplate.update("DELETE FROM shiwu_admin_menu WHERE id BETWEEN 8101 AND 8109");
         }
     }
 
@@ -195,7 +199,7 @@ class SecurityReviewRegressionTests {
     void forbiddenActionLogsRealmAccountPermissionAndRequestId() throws Exception {
         Browser browser = browser();
         browser.login("operator");
-        String id = jdbc.queryForObject("SELECT id FROM admin_user WHERE username='operator'", String.class);
+        String id = jdbcTemplate.queryForObject("SELECT id FROM shiwu_admin_user WHERE username='operator'", String.class);
         assertThat(browser.send("GET", "/api/admin/account/page", null, null, "audit-denied-test").statusCode()).isEqualTo(403);
         assertThat(appender.messages()).anySatisfy(message -> assertThat(message).contains("[权限校验处理]", "realm=ADMIN",
                 "accountId=" + id, "permission=admin:user:read", "requestId=audit-denied-test"));
@@ -220,8 +224,8 @@ class SecurityReviewRegressionTests {
     void invalidSessionLogsAccountAndReason() throws Exception {
         Browser browser = browser();
         browser.login("operator");
-        String id = jdbc.queryForObject("SELECT id FROM admin_user WHERE username='operator'", String.class);
-        jdbc.update("UPDATE admin_user SET auth_version=auth_version+1 WHERE id=?", id);
+        String id = jdbcTemplate.queryForObject("SELECT id FROM shiwu_admin_user WHERE username='operator'", String.class);
+        jdbcTemplate.update("UPDATE shiwu_admin_user SET auth_version=auth_version+1 WHERE id=?", id);
         assertThat(browser.send("GET", "/api/admin/auth/me", null, null, "audit-invalid-test").statusCode()).isEqualTo(401);
         assertThat(appender.messages()).anySatisfy(message -> assertThat(message).contains("[会话处理]登录状态失效",
                 "realm=ADMIN", "accountId=" + id, "reason=account_or_authorization_changed", "requestId=audit-invalid-test"));
@@ -249,10 +253,10 @@ class SecurityReviewRegressionTests {
     void numericSelfIdentityCannotBypassTheServiceGuard() {
         createShortAccount(81001, "review_short_operator", 1);
         try {
-            assertThatThrownBy(() -> management.changeStatus("81001", "081001", 0, "canonical-self-test"))
+            assertThatThrownBy(() -> adminManagementService.changeStatus("81001", "081001", 0, "canonical-self-test"))
                     .isInstanceOfSatisfying(BusinessException.class,
                             exception -> assertThat(exception.getErrorCode().getCode()).isEqualTo(30004));
-            assertThat(jdbc.queryForObject("SELECT status FROM admin_user WHERE id=81001", Integer.class)).isEqualTo(1);
+            assertThat(jdbcTemplate.queryForObject("SELECT status FROM shiwu_admin_user WHERE id=81001", Integer.class)).isEqualTo(1);
         } finally {
             removeShortAccount(81001);
         }
@@ -267,10 +271,10 @@ class SecurityReviewRegressionTests {
         try {
             Browser browser = browser();
             browser.login("review_short_target");
-            String operatorId = jdbc.queryForObject("SELECT id FROM admin_user WHERE username='test_super'", String.class);
-            management.changeStatus(operatorId, "081003", 0, "canonical-index-test");
-            assertThat(jdbc.queryForObject("SELECT status FROM admin_user WHERE id=81003", Integer.class)).isZero();
-            boolean oldSessionStillIndexed = !sessions.findByPrincipalName("ADMIN:81003").isEmpty();
+            String operatorId = jdbcTemplate.queryForObject("SELECT id FROM shiwu_admin_user WHERE username='test_super'", String.class);
+            adminManagementService.changeStatus(operatorId, "081003", 0, "canonical-index-test");
+            assertThat(jdbcTemplate.queryForObject("SELECT status FROM shiwu_admin_user WHERE id=81003", Integer.class)).isZero();
+            boolean oldSessionStillIndexed = !adminSessionRepository.findByPrincipalName("ADMIN:81003").isEmpty();
             assertThat(oldSessionStillIndexed).isFalse();
         } finally {
             removeShortAccount(81003);
@@ -291,7 +295,7 @@ class SecurityReviewRegressionTests {
             HttpResponse<String> response = browser.send("POST", "/api/admin/account/change-status", body, browser.csrf(), null);
             assertThat(response.statusCode()).isEqualTo(400);
             assertThat(new JSONObject(response.body()).getInt("code")).isEqualTo(10000);
-            assertThat(jdbc.queryForObject("SELECT status FROM admin_user WHERE id=81002", Integer.class)).isEqualTo(1);
+            assertThat(jdbcTemplate.queryForObject("SELECT status FROM shiwu_admin_user WHERE id=81002", Integer.class)).isEqualTo(1);
         } finally {
             removeShortAccount(81002);
         }
@@ -301,26 +305,26 @@ class SecurityReviewRegressionTests {
      * 创建合法短 ID 管理员以覆盖非雪花 ID 的边界
      */
     private void createShortAccount(long id, String username, long roleId) {
-        String hash = jdbc.queryForObject("SELECT password_hash FROM admin_user WHERE username='operator'", String.class);
-        jdbc.update("INSERT INTO admin_user(id,username,password_hash,display_name,status,auth_version) VALUES(?,?,?,?,1,0)",
+        String hash = jdbcTemplate.queryForObject("SELECT password_hash FROM shiwu_admin_user WHERE username='operator'", String.class);
+        jdbcTemplate.update("INSERT INTO shiwu_admin_user(id,username,password_hash,display_name,status,auth_version) VALUES(?,?,?,?,1,0)",
                 id, username, hash, "短标识回归账号");
-        jdbc.update("INSERT INTO admin_user_role(id,user_id,role_id) VALUES(?,?,?)",
-                com.baomidou.mybatisplus.core.toolkit.IdWorker.getId(), id, roleId);
+        jdbcTemplate.update("INSERT INTO shiwu_admin_user_role(id,user_id,role_id) VALUES(?,?,?)",
+                IdGenerator.nextId(), id, roleId);
     }
 
     /**
      * 按外键顺序清理短账号测试记录
      */
     private void removeShortAccount(long id) {
-        jdbc.update("DELETE FROM admin_user_role WHERE user_id=?", id);
-        jdbc.update("DELETE FROM admin_user WHERE id=?", id);
+        jdbcTemplate.update("DELETE FROM shiwu_admin_user_role WHERE user_id=?", id);
+        jdbcTemplate.update("DELETE FROM shiwu_admin_user WHERE id=?", id);
     }
 
     /**
      * 插入受外键约束的菜单测试数据
      */
     private void menu(long id, Long parentId, String name, String permission, int status) {
-        jdbc.update("INSERT INTO admin_menu(id,parent_id,name,route_name,route_path,permission_code,sort_order,status) VALUES(?,?,?,?,?,?,?,?)",
+        jdbcTemplate.update("INSERT INTO shiwu_admin_menu(id,parent_id,name,route_name,route_path,permission_code,sort_order,status) VALUES(?,?,?,?,?,?,?,?)",
                 id, parentId, name, "review_" + id, "/review/" + id, permission, id, status);
     }
 
