@@ -16,7 +16,7 @@ public class RegisterRequest {
     private String username;
 
     /**
-     * 注册明文密码，10 至 64 个字符且 UTF-8 编码不超过 72 字节
+     * 注册明文密码，6 至 64 个字符且 UTF-8 编码不超过 72 字节
      */
     @NotBlank(message = "密码不能为空")
     private String password;
@@ -38,7 +38,7 @@ public class RegisterRequest {
     /**
      * 同时限制密码字符数和 UTF-8 字节数
      */
-    @AssertTrue(message = "密码须为10至64个字符且UTF-8编码不超过72字节")
+    @AssertTrue(message = "密码须为6至64个字符且UTF-8编码不超过72字节")
     public boolean isPasswordValid() {
         return com.shiwu.mall.common.security.CredentialRules.passwordValid(password);
     }

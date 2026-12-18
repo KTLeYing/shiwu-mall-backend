@@ -8,6 +8,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import com.shiwu.mall.support.H2SqlScriptResources;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,7 +42,7 @@ class AuthenticationSchemaTests {
         assertThat(data.exists()).as("普通初始化脚本应存在").isTrue();
         connection = DriverManager.getConnection("jdbc:h2:mem:schema_" + UUID.randomUUID()
                 + ";MODE=MySQL;DATABASE_TO_LOWER=TRUE", "sa", "");
-        ScriptUtils.executeSqlScript(connection, new EncodedResource(schema, "UTF-8"));
+        ScriptUtils.executeSqlScript(connection, new EncodedResource(H2SqlScriptResources.adapt(schema), "UTF-8"));
         ScriptUtils.executeSqlScript(connection, new EncodedResource(data, "UTF-8"));
     }
 

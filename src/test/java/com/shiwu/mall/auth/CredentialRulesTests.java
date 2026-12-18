@@ -29,12 +29,15 @@ class CredentialRulesTests {
     @Test
     void passwordRulesPreserveTheFullBcryptInput() {
         assertThat(CredentialRules.passwordValid(null)).isFalse();
-        assertThat(CredentialRules.passwordValid("x".repeat(9))).isFalse();
-        assertThat(CredentialRules.passwordValid("x".repeat(10))).isTrue();
+        assertThat(CredentialRules.passwordValid("x".repeat(5))).isFalse();
+        assertThat(CredentialRules.passwordValid("x".repeat(6))).isTrue();
+        assertThat(CredentialRules.passwordValid("x".repeat(9))).isTrue();
         assertThat(CredentialRules.passwordValid("x".repeat(64))).isTrue();
         assertThat(CredentialRules.passwordValid("x".repeat(65))).isFalse();
         assertThat(CredentialRules.passwordValid("密".repeat(24))).isTrue();
         assertThat(CredentialRules.passwordValid("密".repeat(25))).isFalse();
+        assertThat(CredentialRules.passwordValid("😀".repeat(5))).isFalse();
+        assertThat(CredentialRules.passwordValid("😀".repeat(6))).isTrue();
         assertThat(CredentialRules.passwordValid("😀".repeat(18))).isTrue();
         assertThat(CredentialRules.passwordValid("😀".repeat(19))).isFalse();
     }

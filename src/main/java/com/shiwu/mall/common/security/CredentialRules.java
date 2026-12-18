@@ -36,6 +36,6 @@ public final class CredentialRules {
             return false;
         }
         int length = password.codePointCount(0, password.length());
-        return length >= 10 && length <= 64 && password.getBytes(StandardCharsets.UTF_8).length <= 72;
+        return length >= 6 && length <= 64 && password.getBytes(StandardCharsets.UTF_8).length <= 72;
     }
 }

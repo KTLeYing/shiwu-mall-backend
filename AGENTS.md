@@ -1,10 +1,15 @@
 # 后端开发约定
 
 - 直接在当前 main 分支开发，不创建其他分支或 worktree
+- 后续业务默认支持多个 Pod 实例部署：关键状态放共享 MySQL、Redis 或对象存储，不依赖进程内状态；并发修改使用事务、唯一约束、原子命令等合适机制，明确幂等和一致性边界。多实例配置会话命名空间、序列化、可信代理与雪花节点编号，新增能力按需验证跨实例行为
+- 通用 Redis 操作通过 common.util.RedisUtil 注入使用，业务键包含环境和业务前缀，写缓存显式提供有效期，异常向上抛出；复杂分布式锁按业务另行设计，setIfAbsent 不等同于完整分布式锁，登录 Session 继续使用 Spring Session 仓库
+- 前端用户提示不展示 requestId，请求编号保留在接口协议、错误对象及后端日志中用于排查
 - 业务模块统一分层：controller 下按 h5、admin 区分端，service 直接使用具体类，不额外建立接口及 impl；dto 下分 request、vo，数据库实体放 entity，Mapper 放 mapper；ErrorCode 契约及实现归入对应模块的 exception 包，enums 仅放业务枚举，constant、config 按实际职责和需要建立
 - 请求体使用 XxxRequest，业务响应数据类使用 XxxVO；基础响应容器单独使用 common.response.ApiResponse，不按业务 VO 命名或放入 dto.vo，业务专属 DTO 放所属业务模块，共用 DTO 放 common.dto；数据库实体不直接作为接口响应
 - 数据库脚本放在 src/main/resources/db，使用普通业务文件名，如 authentication_schema.sql、authentication_init.sql；不使用 Flyway、migration 目录或 V1 等版本前缀，正常环境手动初始化
 - 表名使用 shiwu_模块_具体用途；MySQL 建表使用反引号、中文字段与表注释，每条 SQL 之间留空行
+- 字符字段声明长度使用 2 的幂，例如 VARCHAR(16)、VARCHAR(32)、VARCHAR(64)、VARCHAR(128)、VARCHAR(256)，按业务需要选取足够容量；整数按 BIGINT、INT、TINYINT 等类型声明，不添加显示宽度，不将业务校验或算法字节边界机械改成 2 的幂
+- 索引名使用 类型_字段名：唯一索引 uk_字段名，普通索引 idx_字段名，联合索引按列顺序连接字段名，例如 uk_user_id_role_id、idx_role_id；索引名不包含系统、模块或表名前缀，主键保持 PRIMARY KEY
 - 仅主键 id 设置 NOT NULL，其他字段允许 NULL 且配置默认值；不设置外键，保留必要的主键、唯一及普通索引，业务校验关联有效性和必填字段
 - 业务新增主键统一使用 common.util.IdGenerator.nextId()，返回 Long，内部复用 MyBatis-Plus 雪花生成器；业务代码不直接调用 IdWorker，不使用数据库自增，对外 ID 使用字符串，初始化字典保留固定 ID
 - 所有表包含 create_time、update_time、create_by、update_by，时间默认 CURRENT_TIMESTAMP，不设置自动更新时间，业务显式维护更新审计信息；可空字段读取时避免拆箱空指针，认证数据不完整时拒绝认证
@@ -14,6 +19,7 @@
 - 公共错误码使用 10000—19999；测试模块使用 20000—29999。新增业务模块独立维护 ErrorCode 枚举并分配不重叠区间，不将业务错误集中塞入公共枚举。
 - 错误枚举仅维护整数 code 和中文 message，例如 VALIDATION_ERROR(10000, "请求参数校验失败")。BusinessException 只携带 ErrorCode，不指定 HTTP 状态，不维护 HTTP 状态到业务错误码的逐项映射。
 - DTO 使用普通类、独立字段和 Lombok @Data，避免 record。枚举、异常等按职责使用 @Getter，不为不可变对象生成无意义的 setter。
+- 密码长度统一为 6 至 64 个 Unicode 码点，UTF-8 编码不超过 BCrypt 的 72 字节边界；后端 passwordValid、前端注册表单及提示文案保持一致
 - 仅执行依赖赋值的构造方法使用 @RequiredArgsConstructor 和 final 字段；带初始化、校验、父类调用或 @Value 参数的构造方法保留必要逻辑。使用 @Qualifier 的依赖将注解放在字段上，由项目 lombok.config 复制到生成的构造参数
 - 依赖字段与参数使用明确名称，例如 loginFlow、adminPermissionService、memberAccountService、jdbcTemplate、passwordEncoder、adminSessionRepository，避免 flow、permissions、accounts、jdbc、encoder、sessions 等泛称或缩写
 - VO 局部变量按类型或职责命名，例如 csrfVO、summaryVO、pageVO、adminMeVO，简单上下文可使用 vo，不使用 response 或 XxxResponse 命名 VO 变量；集合使用 menuVOs、fieldViolationVOs 等名称，HTTP 响应对象按其传输职责命名

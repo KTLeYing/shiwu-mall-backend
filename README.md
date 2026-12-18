@@ -21,6 +21,12 @@
 
 表名统一为 `shiwu_模块_具体用途`。主键 `id` 非空，其他字段允许 NULL 并设置默认值；不创建外键，关联校验由业务负责，保留唯一索引和必要查询索引。所有表包含 `create_time`、`update_time`、`create_by`、`update_by`，时间默认当前时间，更新由业务显式维护。管理员初始化审计人为 SYSTEM，会员注册审计人为会员 ID，账号状态变更记录实际操作人。菜单 `parent_id=0` 表示根节点。
 
+索引名统一使用 `类型_字段名`：唯一索引如 `uk_username`、`uk_user_id_role_id`，普通索引如 `idx_role_id`；联合索引按列顺序连接字段名，不添加系统、模块或表名前缀，主键保持 `PRIMARY KEY`。
+
+字符字段容量统一使用 2 的幂：用户名 `VARCHAR(32)`，昵称、展示名称与审计人等 `VARCHAR(64)`，密码摘要、权限编码 `VARCHAR(128)`，描述与路由路径 `VARCHAR(256)`。整数使用 `BIGINT`、`INT`、`TINYINT`，不填写显示宽度；业务校验和密码算法的字节限制按各自规则执行。
+
+MySQL 允许不同表使用相同索引名；H2 要求索引名在 schema 内唯一，因此测试类路径中的初始化器会在内存中为索引名添加表名前缀。测试仍读取正式脚本，适配仅改变测试库中的索引名，正式 SQL、索引字段和唯一性约束保持原定义。
+
 业务新增数据时统一使用 `com.shiwu.mall.common.util.IdGenerator.nextId()` 生成 `Long` 主键，内部复用 MyBatis-Plus 的共享雪花生成器，数据库使用 `BIGINT`，不使用自增；接口对外 ID 仍转换为字符串。内置角色、权限和菜单的初始化 SQL 保留固定 ID，维持关联数据一致。多实例部署前需统一分配互不冲突的雪花节点编号，不能仅依赖默认节点识别。
 
 ```java
@@ -53,7 +59,7 @@ app:
       password: ""
 ```
 
-也可以使用 `SHIWU_DB_URL`、`SHIWU_DB_USERNAME`、`SHIWU_DB_PASSWORD`、`SHIWU_REDIS_HOST`、`SHIWU_REDIS_PORT`、`SHIWU_REDIS_PASSWORD`、`SHIWU_BOOTSTRAP_USERNAME`、`SHIWU_BOOTSTRAP_PASSWORD` 环境变量。密码须为 10—64 个字符且 UTF-8 不超过 72 字节，使用带算法标识的 BCrypt 成本 12 保存。账号规范化为 4—32 位小写 ASCII 字母、数字、点、下划线或连字符。
+也可以使用 `SHIWU_DB_URL`、`SHIWU_DB_USERNAME`、`SHIWU_DB_PASSWORD`、`SHIWU_REDIS_HOST`、`SHIWU_REDIS_PORT`、`SHIWU_REDIS_PASSWORD`、`SHIWU_BOOTSTRAP_USERNAME`、`SHIWU_BOOTSTRAP_PASSWORD` 环境变量。密码须为 6—64 个字符且 UTF-8 不超过 72 字节，使用带算法标识的 BCrypt 成本 12 保存。账号规范化为 4—32 位小写 ASCII 字母、数字、点、下划线或连字符。
 
 首次启动仅在没有管理员时创建配置的初始超级管理员，后续启动不会改动既有密码或角色。演示账号仅在 `local`、`dev`、`test` profile 可用，显式开启 `app.auth.demo.enabled=true` 并提供 `app.auth.demo.password` 后创建 `operator`、`admin`、`super_admin` 三个账号；生产不要开启演示初始化。
 
@@ -143,10 +149,10 @@ Invoke-RestMethod -Uri 'http://127.0.0.1:8080/api/h5/test/hello'
 1. 启动本后端应用。
 2. 在 `shiwu-mall-front-h5-vue` 目录执行 `pnpm.cmd dev`。
 3. 确认前端的 `API_PROXY_TARGET` 是 `http://127.0.0.1:8080`；若修改环境文件，需要重启 Vite。
-4. 打开 <http://localhost:5174>，点击“测试后端接口”。
-5. 页面应展示“接口调用成功”和后端返回的消息。
+4. 打开 <http://localhost:5174> 查看商城首页，注册、登录与个人中心通过代理调用后端。
+5. 如需单独验证 Hello，访问 <http://localhost:5174/api/h5/test/hello>，检查成功 JSON；首页不再提供接口测试区。
 
-请求链路：页面 → Axios → Vite `/api` 代理 → `HelloController` → JSON → 页面。
+请求链路：页面 → Axios → Vite `/api` 代理 → 对应 Controller → JSON → 页面。
 
 浏览器请求的是前端域名下的 `/api`，开发代理再转发到 8080，因此当前联调无需额外配置后端 CORS。
 
@@ -163,7 +169,7 @@ src/main/java/com/shiwu/mall/
 │   ├── exception/                     # ErrorCode、CommonErrorCode、公共异常及全局处理
 │   ├── response/                      # ApiResponse 基础响应容器
 │   ├── security/                      # 公共会话与认证流程
-│   ├── util/                          # IdGenerator
+│   ├── util/                          # IdGenerator、RedisUtil
 │   └── web/                           # 请求编号、访问日志与脱敏
 ├── admin/
 │   ├── controller/admin/              # 管理端登录、账号及角色接口
@@ -301,6 +307,29 @@ Spring Security 的认证、授权和 CSRF 边界通过独立处理器输出同�
 `app.http-log.max-body-bytes` 默认 `4096`，允许范围为 `1—65536` 字节。请求与响应仅保留有限的日志副本，不截断实际接口数据或下载内容。当前异步请求只在初次分派返回时记录状态与耗时，省略异步正文；后续接入异步接口、SSE 时再补充完成事件日志与上下文传播。
 
 业务关键日志统一使用 `[业务名称处理]描述, key1={}, key2={}` 格式；全局异常处理已有 `[业务异常处理]`、`[参数校验处理]`、`[系统异常处理]` 等前缀。
+
+## 多实例部署约定
+
+后续业务默认支持多 Pod：关键状态使用共享 MySQL、Redis 或对象存储，并发操作考虑事务、唯一约束、原子命令和幂等。当前基础会话、限流及版本校验支持共享状态，多实例的雪花节点分配、可信代理、Redis 高可用及滚动发布兼容仍需随部署方案验证。
+
+## Redis 公共工具
+
+`common.util.RedisUtil` 使用 `@RequiredArgsConstructor` 注入 `StringRedisTemplate` 和统一的 JSON `ObjectMapper`，通过 Spring 注入后使用：
+
+```java
+redisUtil.set("shiwu:local:demo:message", "你好，拾物", Duration.ofMinutes(5));
+String message = redisUtil.get("shiwu:local:demo:message");
+long count = redisUtil.increment("shiwu:local:demo:counter", 1, Duration.ofMinutes(1));
+```
+
+- `set`、`get`：字符串读写，未命中返回 null，写入显式设置有效期
+- `setJson`、`getJson`：对象及 TypeReference 泛型 JSON 读写，格式错误向上抛出
+- `exists`、`delete`、`expire`：键检查、明确键列表删除及有效期调整
+- `getExpire`：剩余秒数，-1 表示永久键，-2 表示不存在
+- `setIfAbsent`：原子占位写入与设置有效期
+- `increment`：Lua 原子递增并设置初始过期窗口，后续调用不延长已有窗口
+
+键名由业务统一规划环境与模块前缀。工具不吞掉 Redis 异常，同步返回值接口不用于事务排队或管道回调；复杂分布式锁采用独立方案，登录 Session 仍由 Spring Session 管理。测试使用 Redis 15 号库的随机独占键，覆盖两个工具实例并发调用，仅清理本次测试键。
 
 ## 代码规范
 

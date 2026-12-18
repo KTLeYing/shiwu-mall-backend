@@ -5,8 +5,8 @@ spring:
     name: shiwu-mall-backend
   datasource:
     url: ${SHIWU_DB_URL:jdbc:mysql://127.0.0.1:3306/shiwu_mall?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true}
-    username: ${SHIWU_DB_USERNAME:shiwu}
-    password: ${SHIWU_DB_PASSWORD:}
+    username: ${SHIWU_DB_USERNAME:root}
+    password: ${SHIWU_DB_PASSWORD:105293}
     hikari:
       connection-init-sql: SET time_zone = '+00:00'
   data:
@@ -36,8 +36,8 @@ app:
     h5-idle: 24h
     h5-absolute: 7d
     bootstrap:
-      username: ${SHIWU_BOOTSTRAP_USERNAME:}
-      password: ${SHIWU_BOOTSTRAP_PASSWORD:}
+      username: ${SHIWU_BOOTSTRAP_USERNAME:mazhenle}
+      password: ${SHIWU_BOOTSTRAP_PASSWORD:888888}
     demo:
       enabled: ${SHIWU_DEMO_ENABLED:false}
       password: ${SHIWU_DEMO_PASSWORD:}
