@@ -30,5 +30,9 @@ INSERT INTO `shiwu_admin_menu` (
   `id`, `parent_id`, `name`, `module`, `route_name`, `route_path`, `permission_code`, `sort_order`, `status`, `create_by`, `update_by`
 ) VALUES
   (1, 0, '工作台', 'WORKBENCH', 'workbench', '/', 'workbench:read', 1, 1, 'SYSTEM', 'SYSTEM'),
-  (2, 0, '管理员', 'ADMIN', 'accounts', '/accounts', 'admin:user:read', 2, 1, 'SYSTEM', 'SYSTEM'),
-  (3, 0, '角色权限', 'ADMIN', 'roles', '/roles', 'admin:role:read', 3, 1, 'SYSTEM', 'SYSTEM');
+  (10001, 0, '通用模块', 'ADMIN', 'common-group', '', '', 10, 1, 'SYSTEM', 'SYSTEM'),
+  (2, 10001, '管理员账号', 'ADMIN', 'accounts', '/accounts', 'admin:user:read', 10, 1, 'SYSTEM', 'SYSTEM'),
+  (3, 10001, '角色与权限', 'ADMIN', 'roles', '/roles', 'admin:role:read', 20, 1, 'SYSTEM', 'SYSTEM'),
+  (10011, 10001, '权限编目', 'ADMIN', 'permissions', '/permissions', 'admin:role:read', 30, 1, 'SYSTEM', 'SYSTEM'),
+  (10012, 10001, '菜单管理', 'ADMIN', 'menus', '/menus', 'admin:role:read', 40, 1, 'SYSTEM', 'SYSTEM'),
+  (10013, 10001, '操作审计', 'ADMIN', 'audit', '/audit', 'admin:role:read', 50, 1, 'SYSTEM', 'SYSTEM');

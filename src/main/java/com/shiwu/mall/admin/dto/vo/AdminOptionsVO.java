@@ -24,4 +24,9 @@ public class AdminOptionsVO {
      * 审计目标类型选项
      */
     private List<EnumOptionVO> auditTargets;
+
+    /**
+     * 目录和页面菜单类型选项
+     */
+    private List<EnumOptionVO> menuTypes;
 }

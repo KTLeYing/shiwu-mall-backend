@@ -12,7 +12,11 @@ public enum AdminModuleEnum {
 
     WORKBENCH("WORKBENCH", "工作台"),
 
-    ADMIN("ADMIN", "管理后台");
+    ADMIN("ADMIN", "管理后台"),
+
+    PRODUCT("PRODUCT", "商品管理"),
+
+    OPERATIONS("OPERATIONS", "运营管理");
 
     private final String code;
 

@@ -121,10 +121,26 @@ public class ApiSecurityConfiguration {
             auth.requestMatchers(HttpMethod.POST, prefix + "/auth/login", prefix + "/auth/logout").permitAll();
             if ("H5".equals(realm)) {
                 auth.requestMatchers(HttpMethod.POST, prefix + "/auth/register").permitAll();
+                auth.requestMatchers(HttpMethod.GET, prefix + "/product/category/list", prefix + "/product/page",
+                        prefix + "/product/detail/*", prefix + "/product/banner/list", prefix + "/product/image/*").permitAll();
                 auth.requestMatchers(prefix + "/test/hello").permitAll();
                 auth.requestMatchers(HttpMethod.GET, prefix + "/auth/me").authenticated();
             } else {
                 auth.requestMatchers(HttpMethod.GET, prefix + "/auth/me", prefix + "/auth/menus").authenticated();
+                auth.requestMatchers(HttpMethod.GET, prefix + "/product/category/list")
+                        .hasAnyAuthority("product:read", "product:write", "product:category", "product:home");
+                auth.requestMatchers(HttpMethod.GET, prefix + "/product/page").hasAnyAuthority("product:read", "product:home");
+                auth.requestMatchers(HttpMethod.GET, prefix + "/product/detail/*").hasAnyAuthority("product:read", "product:write");
+                auth.requestMatchers(HttpMethod.GET, prefix + "/product/options", prefix + "/product/image/*")
+                        .hasAnyAuthority("product:read", "product:write", "product:home");
+                auth.requestMatchers(HttpMethod.GET, prefix + "/product/banner/list").hasAuthority("product:home");
+                auth.requestMatchers(HttpMethod.POST, prefix + "/product/category/save", prefix + "/product/category/delete")
+                        .hasAuthority("product:category");
+                auth.requestMatchers(HttpMethod.POST, prefix + "/product/save", prefix + "/product/change-status", prefix + "/product/delete")
+                        .hasAuthority("product:write");
+                auth.requestMatchers(HttpMethod.POST, prefix + "/product/image/upload").hasAnyAuthority("product:write", "product:home");
+                auth.requestMatchers(HttpMethod.POST, prefix + "/product/banner/save", prefix + "/product/banner/delete")
+                        .hasAuthority("product:home");
                 auth.requestMatchers(HttpMethod.GET, prefix + "/workbench/summary").hasAuthority("workbench:read");
                 auth.requestMatchers(HttpMethod.GET, prefix + "/account/page").hasAuthority("admin:user:read");
                 auth.requestMatchers(HttpMethod.POST, prefix + "/account/change-status").hasAuthority("admin:user:status");

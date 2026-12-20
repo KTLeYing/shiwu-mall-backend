@@ -40,4 +40,9 @@ public @interface AuditOperation {
      * 操作摘要
      */
     String summary();
+
+    /**
+     * 合并保存接口按请求目标 ID 判断新增或修改，新增 ID 从返回值补齐
+     */
+    boolean resolveSaveAction() default false;
 }

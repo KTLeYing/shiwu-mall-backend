@@ -1,0 +1,32 @@
+package com.shiwu.mall.product.exception;
+
+import com.shiwu.mall.common.exception.ErrorCode;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+
+/**
+ * 维护商品模块独立业务错误码
+ */
+@Getter
+@RequiredArgsConstructor
+public enum ProductErrorCode implements ErrorCode {
+
+    PRODUCT_NOT_FOUND(50000, "商品不存在或已下架"),
+    CATEGORY_NOT_FOUND(50001, "商品分类不存在"),
+    CATEGORY_DISABLED(50002, "商品分类或上级分类已停用"),
+    CATEGORY_CYCLE(50003, "父分类不能是当前分类或其子分类"),
+    CATEGORY_NAME_EXISTS(50004, "同级分类名称已存在"),
+    CATEGORY_IN_USE(50005, "分类下存在商品或子分类，不能删除"),
+    IMAGE_COUNT_INVALID(50006, "商品图片必须为 1 至 10 张，且不能重复"),
+    IMAGE_INVALID(50007, "请上传有效的 JPG 或 PNG 图片，单张不超过 5 MB"),
+    IMAGE_NOT_FOUND(50008, "图片不存在，请重新上传"),
+    VERSION_CONFLICT(50009, "数据已被其他人修改，请刷新后重试"),
+    PRODUCT_ON_SALE(50010, "请先下架商品再删除"),
+    BANNER_NOT_FOUND(50011, "轮播图不存在"),
+    PRICE_RANGE_INVALID(50012, "最高价格不能小于最低价格"),
+    PRODUCT_IN_USE(50013, "商品已被轮播图引用，请先解除关联");
+
+    private final int code;
+
+    private final String message;
+}

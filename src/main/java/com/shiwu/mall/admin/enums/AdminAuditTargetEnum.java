@@ -16,7 +16,13 @@ public enum AdminAuditTargetEnum {
 
     PERMISSION("PERMISSION", "权限"),
 
-    MENU("MENU", "菜单");
+    MENU("MENU", "菜单"),
+
+    PRODUCT("PRODUCT", "商品"),
+
+    PRODUCT_CATEGORY("PRODUCT_CATEGORY", "商品分类"),
+
+    PRODUCT_BANNER("PRODUCT_BANNER", "首页轮播图");
 
     private final String code;
 

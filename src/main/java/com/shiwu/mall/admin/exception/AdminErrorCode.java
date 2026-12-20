@@ -31,7 +31,8 @@ public enum AdminErrorCode implements ErrorCode {
     SELF_ROLE_CHANGE_NOT_ALLOWED(30016, "不能修改当前登录账号的角色"),
     ROLE_CODE_EXISTS(30017, "角色编码已存在"),
     PERMISSION_CODE_EXISTS(30018, "权限编码已存在"),
-    MENU_ROUTE_EXISTS(30019, "菜单路由名称已存在");
+    MENU_ROUTE_EXISTS(30019, "菜单路由名称已存在"),
+    MENU_CONFIGURATION_INVALID(30020, "页面菜单必须填写路由路径，有子菜单的目录不能改为页面");
 
     private final int code;
 

@@ -7,6 +7,7 @@ import java.util.List;
 import com.shiwu.mall.admin.audit.annotation.AuditOperation;
 import com.shiwu.mall.admin.audit.event.AuditLogEvent;
 import com.shiwu.mall.admin.audit.service.AdminAuditLogService;
+import com.shiwu.mall.admin.enums.AdminAuditActionEnum;
 import com.shiwu.mall.common.exception.BusinessException;
 import com.shiwu.mall.common.security.SessionPrincipal;
 import com.shiwu.mall.common.web.HttpLogSanitizer;
@@ -54,8 +55,14 @@ public class AdminAuditAspect {
     @Around("@annotation(auditOperation)")
     public Object around(ProceedingJoinPoint joinPoint, AuditOperation auditOperation) throws Throwable {
         AuditLogEvent baseEvent = baseEvent(joinPoint, auditOperation);
+        if (auditOperation.resolveSaveAction() && baseEvent.getTargetId().isBlank()) {
+            baseEvent.setAction(AdminAuditActionEnum.CREATE.getCode());
+        }
         try {
             Object result = joinPoint.proceed();
+            if (auditOperation.resolveSaveAction() && baseEvent.getTargetId().isBlank() && result instanceof String targetId) {
+                baseEvent.setTargetId(targetId);
+            }
             baseEvent.setResultCode(0);
             baseEvent.setResultMessage("操作成功");
             publishAfterCommit(baseEvent);

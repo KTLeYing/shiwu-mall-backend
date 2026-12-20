@@ -23,8 +23,10 @@ import com.shiwu.mall.admin.mapper.AdminDataMapper;
 import com.shiwu.mall.admin.enums.AdminAuditActionEnum;
 import com.shiwu.mall.admin.enums.AdminAuditTargetEnum;
 import com.shiwu.mall.admin.enums.AdminModuleEnum;
+import com.shiwu.mall.admin.enums.AdminMenuTypeEnum;
 import com.shiwu.mall.admin.mapper.row.AdminPermissionLockRow;
 import com.shiwu.mall.admin.mapper.row.AdminRoleLockRow;
+import com.shiwu.mall.admin.mapper.row.AdminMenuRow;
 import com.shiwu.mall.common.exception.BusinessException;
 import com.shiwu.mall.common.security.SessionRevocationService;
 import com.shiwu.mall.common.security.SessionPrincipal;
@@ -218,6 +220,8 @@ public class AdminPermissionService {
                 .map(item -> new EnumOptionVO(item.getCode(), item.getDesc())).toList());
         adminOptionsVO.setAuditTargets(java.util.Arrays.stream(AdminAuditTargetEnum.values())
                 .map(item -> new EnumOptionVO(item.getCode(), item.getDesc())).toList());
+        adminOptionsVO.setMenuTypes(java.util.Arrays.stream(AdminMenuTypeEnum.values())
+                .map(item -> new EnumOptionVO(item.getCode(), item.getDesc())).toList());
         return adminOptionsVO;
     }
 
@@ -232,6 +236,7 @@ public class AdminPermissionService {
                     adminMenuVO.setParentId(row.getParentId() == null ? "" : Long.toString(row.getParentId()));
                     adminMenuVO.setName(row.getName());
                     adminMenuVO.setModule(row.getModule());
+                    adminMenuVO.setMenuType(AdminMenuTypeEnum.fromRoutePath(row.getRoutePath()).getCode());
                     adminMenuVO.setRouteName(row.getRouteName());
                     adminMenuVO.setRoutePath(row.getRoutePath());
                     adminMenuVO.setPermissionCode(row.getPermissionCode());
@@ -377,23 +382,40 @@ public class AdminPermissionService {
             summary = "保存后台菜单")
     public void saveMenu(MenuSaveRequest request, SessionPrincipal principal) {
         requireSuperAdmin(principal);
+        // 复用共享角色行作为菜单结构写锁，防止多个 Pod 同时调整父级形成循环
+        adminDataMapper.selectSuperAdminRoleIdForUpdate();
         Long menuId = parseOptionalId(request.getId());
         long parentId = parseRequiredId(request.getParentId());
         String module = normalizeModule(request.getModule());
-        if (parentId != 0 && adminDataMapper.countMenu(parentId) == 0) {
-            throw new BusinessException(AdminErrorCode.MENU_PARENT_INVALID);
+        List<AdminMenuRow> menuRows = adminDataMapper.selectAdminMenus();
+        Map<Long, AdminMenuRow> menuIndex = new LinkedHashMap<>();
+        for (AdminMenuRow menuRow : menuRows) {
+            menuIndex.put(menuRow.getId(), menuRow);
         }
-        if (menuId != null && menuId == parentId) {
-            throw new BusinessException(AdminErrorCode.MENU_PARENT_INVALID);
+        Set<Long> visited = new HashSet<>();
+        Long ancestorId = parentId;
+        while (ancestorId != null && ancestorId != 0L) {
+            AdminMenuRow ancestor = menuIndex.get(ancestorId);
+            if (ancestor == null || ancestorId.equals(menuId) || !visited.add(ancestorId)
+                    || AdminMenuTypeEnum.fromRoutePath(ancestor.getRoutePath()) != AdminMenuTypeEnum.DIRECTORY) {
+                throw new BusinessException(AdminErrorCode.MENU_PARENT_INVALID);
+            }
+            ancestorId = ancestor.getParentId();
         }
-        String permissionCode = StringUtils.hasText(request.getPermissionCode()) ? request.getPermissionCode().trim() : "";
+        boolean directory = request.getMenuType() == AdminMenuTypeEnum.DIRECTORY;
+        if (!directory && (!StringUtils.hasText(request.getRoutePath())
+                || menuRows.stream().anyMatch(menuRow -> menuId != null && menuId.equals(menuRow.getParentId())))) {
+            throw new BusinessException(AdminErrorCode.MENU_CONFIGURATION_INVALID);
+        }
+        String routePath = directory ? "" : request.getRoutePath().trim();
+        String permissionCode = !directory && StringUtils.hasText(request.getPermissionCode()) ? request.getPermissionCode().trim() : "";
         if (StringUtils.hasText(permissionCode) && adminDataMapper.countPermissionCode(permissionCode) == 0) {
             throw new BusinessException(AdminErrorCode.PERMISSION_NOT_FOUND);
         }
         if (menuId == null) {
             try {
                 adminDataMapper.insertMenu(IdGenerator.nextId(), parentId, request.getName().trim(), module, request.getRouteName().trim(),
-                        request.getRoutePath().trim(), permissionCode, request.getSortOrder(), request.getStatus(), principal.getId());
+                        routePath, permissionCode, request.getSortOrder(), request.getStatus(), principal.getId());
             } catch (DuplicateKeyException exception) {
                 throw new BusinessException(AdminErrorCode.MENU_ROUTE_EXISTS);
             }
@@ -403,7 +425,7 @@ public class AdminPermissionService {
             throw new BusinessException(AdminErrorCode.MENU_NOT_FOUND);
         }
         try {
-            adminDataMapper.updateMenu(menuId, parentId, request.getName().trim(), module, request.getRouteName().trim(), request.getRoutePath().trim(),
+            adminDataMapper.updateMenu(menuId, parentId, request.getName().trim(), module, request.getRouteName().trim(), routePath,
                     permissionCode, request.getSortOrder(), request.getStatus(), principal.getId());
         } catch (DuplicateKeyException exception) {
             throw new BusinessException(AdminErrorCode.MENU_ROUTE_EXISTS);

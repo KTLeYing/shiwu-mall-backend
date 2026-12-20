@@ -29,6 +29,11 @@ public class AdminMenuVO {
     private String module;
 
     /**
+     * 菜单类型编码，DIRECTORY：目录，PAGE：页面
+     */
+    private String menuType;
+
+    /**
      * 前端路由名称
      */
     private String routeName;

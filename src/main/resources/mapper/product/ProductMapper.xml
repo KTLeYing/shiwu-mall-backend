@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shiwu.mall.product.mapper.ProductMapper">
+    <sql id="productColumns">
+        p.id, p.category_id AS categoryId, c.name AS categoryName, p.name, p.subtitle, p.description,
+        p.status, p.recommended, p.sort_order AS sortOrder, p.version,
+        s.id AS skuId, s.price, s.stock, g.image_id AS coverId
+    </sql>
+
+    <sql id="productJoin">
+        FROM shiwu_product_item p
+        JOIN shiwu_product_sku s ON s.product_id = p.id
+        JOIN shiwu_product_category c ON c.id = p.category_id
+        LEFT JOIN shiwu_product_gallery g ON g.product_id = p.id AND g.sort_order = 0
+    </sql>
+
+    <sql id="productWhere">
+        <where>
+            <if test="publicOnly">p.status = 'ON_SALE' AND</if>
+            <if test="categoryIds != null">
+                <choose>
+                    <when test="categoryIds.size() > 0">
+                        p.category_id IN <foreach collection="categoryIds" item="categoryId" open="(" close=")" separator=",">#{categoryId}</foreach> AND
+                    </when>
+                    <otherwise>1 = 0 AND</otherwise>
+                </choose>
+            </if>
+            <if test="input.keyword != null and input.keyword != ''">LOCATE(#{input.keyword}, p.name) > 0 AND</if>
+            <if test="!publicOnly and input.status != null and input.status != ''">p.status = #{input.status} AND</if>
+            <if test="input.minPrice != null">s.price &gt;= #{input.minPrice} AND</if>
+            <if test="input.maxPrice != null">s.price &lt;= #{input.maxPrice} AND</if>
+            <if test="input.recommended">p.recommended = 1 AND</if>
+            1 = 1
+        </where>
+    </sql>
+
+    <select id="categories" resultType="com.shiwu.mall.product.dto.vo.CategoryVO">
+        SELECT id, parent_id AS parentId, name, status, sort_order AS sortOrder, version
+        FROM shiwu_product_category ORDER BY sort_order, id
+    </select>
+
+    <select id="lockCategory" resultType="com.shiwu.mall.product.dto.vo.CategoryVO">
+        SELECT id, parent_id AS parentId, name, status, sort_order AS sortOrder, version
+        FROM shiwu_product_category WHERE id = #{id} FOR UPDATE
+    </select>
+
+    <select id="lockCategories" resultType="com.shiwu.mall.product.dto.vo.CategoryVO">
+        SELECT id,parent_id AS parentId,name,status,sort_order AS sortOrder,version FROM shiwu_product_category ORDER BY id FOR UPDATE
+    </select>
+
+    <select id="lockProduct" resultType="string">SELECT id FROM shiwu_product_item WHERE id=#{id} FOR UPDATE</select>
+
+    <insert id="insertCategory">
+        INSERT INTO shiwu_product_category (id,parent_id,name,status,sort_order,version,create_by,update_by)
+        VALUES (#{id},#{input.parentId},#{input.name},#{input.status},#{input.sortOrder},0,#{operator},#{operator})
+    </insert>
+
+    <update id="updateCategory">
+        UPDATE shiwu_product_category SET parent_id=#{input.parentId},name=#{input.name},status=#{input.status},
+        sort_order=#{input.sortOrder},version=version+1,update_time=CURRENT_TIMESTAMP,update_by=#{operator}
+        WHERE id=#{input.id} AND version=#{input.version}
+    </update>
+
+    <select id="categoryUsage" resultType="long">
+        SELECT (SELECT COUNT(*) FROM shiwu_product_item WHERE category_id=#{id}) +
+        (SELECT COUNT(*) FROM shiwu_product_category WHERE parent_id=#{id})
+    </select>
+
+    <delete id="deleteCategory">DELETE FROM shiwu_product_category WHERE id=#{input.id} AND version=#{input.version}</delete>
+
+    <select id="page" resultType="com.shiwu.mall.product.dto.vo.ProductVO">
+        SELECT <include refid="productColumns"/> <include refid="productJoin"/> <include refid="productWhere"/>
+        ORDER BY
+        <choose>
+            <when test="input.sort == 'PRICE_ASC'">s.price ASC,</when>
+            <when test="input.sort == 'PRICE_DESC'">s.price DESC,</when>
+            <otherwise>p.sort_order ASC,</otherwise>
+        </choose>
+        p.id DESC LIMIT #{input.pageSize} OFFSET #{offset}
+    </select>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*) <include refid="productJoin"/> <include refid="productWhere"/>
+    </select>
+
+    <select id="detail" resultType="com.shiwu.mall.product.dto.vo.ProductVO">
+        SELECT <include refid="productColumns"/> <include refid="productJoin"/> WHERE p.id=#{id}
+    </select>
+
+    <insert id="insertProduct">
+        INSERT INTO shiwu_product_item (id,category_id,name,subtitle,description,status,recommended,sort_order,version,create_by,update_by)
+        VALUES (#{id},#{input.categoryId},#{input.name},#{input.subtitle},#{input.description},#{input.status},
+        #{input.recommended},#{input.sortOrder},0,#{operator},#{operator})
+    </insert>
+
+    <update id="updateProduct">
+        UPDATE shiwu_product_item SET category_id=#{input.categoryId},name=#{input.name},subtitle=#{input.subtitle},
+        description=#{input.description},status=#{input.status},recommended=#{input.recommended},sort_order=#{input.sortOrder},
+        version=version+1,update_time=CURRENT_TIMESTAMP,update_by=#{operator}
+        WHERE id=#{input.id} AND version=#{input.version}
+    </update>
+
+    <insert id="insertSku">
+        INSERT INTO shiwu_product_sku (id,product_id,name,price,stock,create_by,update_by)
+        VALUES (#{id},#{productId},'默认规格',#{input.price},#{input.stock},#{operator},#{operator})
+    </insert>
+
+    <update id="updateSku">
+        UPDATE shiwu_product_sku SET price=#{input.price},stock=#{input.stock},update_time=CURRENT_TIMESTAMP,update_by=#{operator}
+        WHERE product_id=#{productId}
+    </update>
+
+    <update id="changeStatus">
+        UPDATE shiwu_product_item SET status=#{input.status},version=version+1,update_time=CURRENT_TIMESTAMP,update_by=#{operator}
+        WHERE id=#{input.id} AND version=#{input.version}
+    </update>
+
+    <delete id="deleteProduct">
+        DELETE FROM shiwu_product_item WHERE id=#{input.id} AND version=#{input.version} AND status='OFF_SALE'
+    </delete>
+
+    <delete id="deleteSku">DELETE FROM shiwu_product_sku WHERE product_id=#{id}</delete>
+
+    <select id="countImages" resultType="long">
+        SELECT COUNT(*) FROM shiwu_product_image WHERE id IN
+        <foreach collection="ids" item="imageId" open="(" close=")" separator=",">#{imageId}</foreach>
+    </select>
+
+    <insert id="insertImage">
+        INSERT INTO shiwu_product_image (id,content_type,content,create_by,update_by)
+        VALUES (#{id},#{contentType},#{content},#{operator},#{operator})
+    </insert>
+
+    <select id="image" resultType="com.shiwu.mall.product.entity.ProductImage">
+        SELECT id,content_type AS contentType,content FROM shiwu_product_image WHERE id=#{id}
+    </select>
+
+    <select id="publicImageUsage" resultType="long">
+        SELECT
+        (SELECT COUNT(*) FROM shiwu_product_gallery g JOIN shiwu_product_item p ON p.id=g.product_id
+        WHERE g.image_id=#{id} AND p.status='ON_SALE' AND
+        <choose>
+            <when test="categoryIds.size() > 0">p.category_id IN <foreach collection="categoryIds" item="categoryId" open="(" close=")" separator=",">#{categoryId}</foreach></when>
+            <otherwise>1=0</otherwise>
+        </choose>) +
+        (SELECT COUNT(*) FROM shiwu_product_banner b WHERE b.image_id=#{id} AND b.status=1 AND
+        (b.product_id=0 OR EXISTS (SELECT 1 FROM shiwu_product_item p WHERE p.id=b.product_id AND p.status='ON_SALE' AND
+        <choose>
+            <when test="categoryIds.size() > 0">p.category_id IN <foreach collection="categoryIds" item="categoryId" open="(" close=")" separator=",">#{categoryId}</foreach></when>
+            <otherwise>1=0</otherwise>
+        </choose>)))
+    </select>
+
+    <select id="gallery" resultType="com.shiwu.mall.product.dto.vo.ImageVO">
+        SELECT image_id AS id FROM shiwu_product_gallery WHERE product_id=#{id} ORDER BY sort_order,id
+    </select>
+
+    <delete id="deleteGallery">DELETE FROM shiwu_product_gallery WHERE product_id=#{id}</delete>
+
+    <insert id="insertGallery">
+        INSERT INTO shiwu_product_gallery (id,product_id,image_id,sort_order,create_by,update_by)
+        VALUES (#{id},#{productId},#{imageId},#{sortOrder},#{operator},#{operator})
+    </insert>
+
+    <select id="banners" resultType="com.shiwu.mall.product.dto.vo.BannerVO">
+        SELECT id,title,image_id AS imageId,product_id AS productId,status,sort_order AS sortOrder,version
+        FROM shiwu_product_banner ORDER BY sort_order,id
+    </select>
+
+    <insert id="insertBanner">
+        INSERT INTO shiwu_product_banner (id,title,image_id,product_id,status,sort_order,version,create_by,update_by)
+        VALUES (#{id},#{input.title},#{input.imageId},#{input.productId},#{input.status},#{input.sortOrder},0,#{operator},#{operator})
+    </insert>
+
+    <update id="updateBanner">
+        UPDATE shiwu_product_banner SET title=#{input.title},image_id=#{input.imageId},product_id=#{input.productId},
+        status=#{input.status},sort_order=#{input.sortOrder},version=version+1,update_time=CURRENT_TIMESTAMP,update_by=#{operator}
+        WHERE id=#{input.id} AND version=#{input.version}
+    </update>
+
+    <delete id="deleteBanner">DELETE FROM shiwu_product_banner WHERE id=#{input.id} AND version=#{input.version}</delete>
+
+    <select id="bannerUsage" resultType="long">SELECT COUNT(*) FROM shiwu_product_banner WHERE product_id=#{id}</select>
+</mapper>

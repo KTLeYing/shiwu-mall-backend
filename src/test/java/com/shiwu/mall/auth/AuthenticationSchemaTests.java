@@ -132,7 +132,7 @@ class AuthenticationSchemaTests {
     }
 
     /**
-     * 初始化三个角色、权限关系及以零表示根节点的菜单
+     * 初始化三个角色、权限关系、工作台及通用模块父目录
      */
     @Test
     void initializesRolesAndPermissionsWithRootMenus() throws Exception {
@@ -147,7 +147,11 @@ class AuthenticationSchemaTests {
             }
             try (ResultSet menus = statement.executeQuery("SELECT COUNT(*) FROM shiwu_admin_menu WHERE parent_id=0")) {
                 menus.next();
-                assertThat(menus.getInt(1)).isEqualTo(3);
+                assertThat(menus.getInt(1)).isEqualTo(2);
+            }
+            try (ResultSet menu = statement.executeQuery("SELECT parent_id FROM shiwu_admin_menu WHERE route_name='accounts'")) {
+                assertThat(menu.next()).isTrue();
+                assertThat(menu.getLong(1)).isEqualTo(10001L);
             }
         }
     }

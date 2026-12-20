@@ -15,9 +15,14 @@ spring:
       port: ${SHIWU_REDIS_PORT:6379}
       password: ${SHIWU_REDIS_PASSWORD:}
       timeout: 3s
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
   sql:
     init:
       mode: never
+      encoding: UTF-8
 
 server:
   port: 8080
