@@ -164,7 +164,7 @@ public class DualSessionConfiguration {
                 if (cause != null && !response.isCommitted()) {
                     response.resetBuffer();
                     securityResponseWriter.write((jakarta.servlet.http.HttpServletRequest) request,
-                            (jakarta.servlet.http.HttpServletResponse) response, 503, CommonErrorCode.INTERNAL_ERROR);
+                            (jakarta.servlet.http.HttpServletResponse) response, 200, CommonErrorCode.INTERNAL_ERROR);
                 } else if (exception instanceof IOException io) {
                     throw io;
                 } else if (exception instanceof ServletException servlet) {

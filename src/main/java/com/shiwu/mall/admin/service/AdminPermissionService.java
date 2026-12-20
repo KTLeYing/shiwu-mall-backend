@@ -8,15 +8,34 @@ import java.util.Map;
 import java.util.Set;
 
 import com.shiwu.mall.admin.dto.vo.MenuVO;
+import com.shiwu.mall.admin.dto.vo.AdminMenuVO;
+import com.shiwu.mall.admin.dto.vo.AdminOptionsVO;
+import com.shiwu.mall.admin.dto.vo.EnumOptionVO;
+import com.shiwu.mall.admin.dto.vo.PermissionVO;
 import com.shiwu.mall.admin.dto.vo.RoleVO;
+import com.shiwu.mall.admin.dto.request.MenuSaveRequest;
+import com.shiwu.mall.admin.dto.request.PermissionSaveRequest;
+import com.shiwu.mall.admin.dto.request.RolePermissionRequest;
+import com.shiwu.mall.admin.dto.request.RoleSaveRequest;
+import com.shiwu.mall.admin.audit.annotation.AuditOperation;
 import com.shiwu.mall.admin.exception.AdminErrorCode;
+import com.shiwu.mall.admin.mapper.AdminDataMapper;
+import com.shiwu.mall.admin.enums.AdminAuditActionEnum;
+import com.shiwu.mall.admin.enums.AdminAuditTargetEnum;
+import com.shiwu.mall.admin.enums.AdminModuleEnum;
+import com.shiwu.mall.admin.mapper.row.AdminPermissionLockRow;
+import com.shiwu.mall.admin.mapper.row.AdminRoleLockRow;
 import com.shiwu.mall.common.exception.BusinessException;
 import com.shiwu.mall.common.security.SessionRevocationService;
+import com.shiwu.mall.common.security.SessionPrincipal;
+import com.shiwu.mall.common.util.IdGenerator;
 
 import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.JdbcTemplate;
+import lombok.Data;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 /**
  * 读取管理员角色权限与可见菜单
@@ -25,7 +44,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class AdminPermissionService {
 
-    private final JdbcTemplate jdbcTemplate;
+    private final AdminDataMapper adminDataMapper;
 
     private final SessionRevocationService sessionRevocationService;
 
@@ -33,39 +52,35 @@ public class AdminPermissionService {
      * 查询账号启用角色编码
      */
     public List<String> roles(long userId) {
-        return jdbcTemplate.queryForList("SELECT r.code FROM shiwu_admin_role r JOIN shiwu_admin_user_role ur ON ur.role_id=r.id "
-                + "WHERE ur.user_id=? AND r.status=1 ORDER BY r.sort_order", String.class, userId);
+        return adminDataMapper.selectRoleCodes(userId);
     }
 
     /**
      * 合并所有启用角色授予的权限
      */
     public List<String> permissions(long userId) {
-        return jdbcTemplate.queryForList("SELECT DISTINCT p.code FROM shiwu_admin_permission p "
-                + "JOIN shiwu_admin_role_permission rp ON rp.permission_id=p.id "
-                + "JOIN shiwu_admin_role r ON r.id=rp.role_id JOIN shiwu_admin_user_role ur ON ur.role_id=r.id "
-                + "WHERE ur.user_id=? AND r.status=1 ORDER BY p.code", String.class, userId);
+        return adminDataMapper.selectPermissionCodes(userId);
     }
 
     /**
      * 生成已授权且启用的静态路由菜单
      */
     public List<MenuVO> menus(List<String> permissions) {
-        List<MenuNode> nodes = jdbcTemplate.query("SELECT id,parent_id,name,route_name,route_path,permission_code,status "
-                + "FROM shiwu_admin_menu ORDER BY sort_order,id", (rs, row) -> {
+        List<MenuNode> nodes = adminDataMapper.selectMenuNodes().stream().map(row -> {
                     MenuNode node = new MenuNode();
-                    node.setId(rs.getLong("id"));
-                    node.setParentId(rs.getObject("parent_id", Long.class));
-                    node.setStatus(rs.getInt("status"));
-                    node.setPermission(rs.getString("permission_code"));
+                    node.setId(row.getId());
+                    node.setParentId(row.getParentId());
+                    node.setStatus(row.getStatus());
+                    node.setPermission(row.getPermissionCode());
                     MenuVO menuVO = new MenuVO();
-                    menuVO.setId(rs.getString("id"));
-                    menuVO.setName(rs.getString("name"));
-                    menuVO.setRouteName(rs.getString("route_name"));
-                    menuVO.setRoutePath(rs.getString("route_path"));
+                    menuVO.setId(Long.toString(node.getId()));
+                    menuVO.setName(row.getName());
+                    menuVO.setModule(row.getModule());
+                    menuVO.setRouteName(row.getRouteName());
+                    menuVO.setRoutePath(row.getRoutePath());
                     node.setData(menuVO);
                     return node;
-                });
+                }).toList();
         Map<Long, MenuNode> indexed = new LinkedHashMap<>();
         for (MenuNode node : nodes) {
             indexed.put(node.getId(), node);
@@ -116,7 +131,7 @@ public class AdminPermissionService {
     /**
      * 保存构树所需的内部菜单元数据
      */
-    @lombok.Data
+    @Data
     private static class MenuNode {
 
         private Long id;
@@ -135,18 +150,19 @@ public class AdminPermissionService {
     /**
      * 查询角色及关联的权限编目
      */
-    public List<RoleVO> list() {
-        return jdbcTemplate.query("SELECT id,code,name,status FROM shiwu_admin_role ORDER BY sort_order", (rs, row) -> {
+    public List<RoleVO> list(SessionPrincipal principal) {
+        requireSuperAdmin(principal);
+        return adminDataMapper.selectRoles().stream().map(row -> {
             RoleVO roleVO = new RoleVO();
-            roleVO.setId(rs.getString("id"));
-            roleVO.setCode(rs.getString("code"));
-            roleVO.setName(rs.getString("name"));
-            roleVO.setStatus(rs.getInt("status"));
-            roleVO.setPermissionCodes(jdbcTemplate.queryForList("SELECT p.code FROM shiwu_admin_permission p "
-                    + "JOIN shiwu_admin_role_permission rp ON rp.permission_id=p.id WHERE rp.role_id=? ORDER BY p.code",
-                    String.class, rs.getLong("id")));
+            long roleId = row.getId();
+            roleVO.setId(Long.toString(roleId));
+            roleVO.setCode(row.getCode());
+            roleVO.setName(row.getName());
+            roleVO.setStatus(row.getStatus());
+            roleVO.setSortOrder(row.getSortOrder());
+            roleVO.setPermissionCodes(adminDataMapper.selectRolePermissionCodes(roleId));
             return roleVO;
-        });
+        }).toList();
     }
 
     /**
@@ -154,15 +170,13 @@ public class AdminPermissionService {
      */
     @Transactional
     public void revokePermission(long roleId, long permissionId) {
-        Long superRoleId = jdbcTemplate.queryForObject("SELECT id FROM shiwu_admin_role WHERE code='SUPER_ADMIN' FOR UPDATE", Long.class);
+        Long superRoleId = adminDataMapper.selectSuperAdminRoleIdForUpdate();
         if (superRoleId != null && superRoleId == roleId) {
             throw new BusinessException(AdminErrorCode.BUILT_IN_SUPER_PERMISSION_PROTECTED);
         }
-        List<String> affected = jdbcTemplate.queryForList("SELECT user_id FROM shiwu_admin_user_role WHERE role_id=?", String.class, roleId);
-        jdbcTemplate.update("DELETE FROM shiwu_admin_role_permission WHERE role_id=? AND permission_id=?", roleId, permissionId);
-        jdbcTemplate.update("UPDATE shiwu_admin_user SET auth_version=COALESCE(auth_version,0)+1,"
-                + "update_time=CURRENT_TIMESTAMP,update_by='SYSTEM' "
-                + "WHERE id IN (SELECT user_id FROM shiwu_admin_user_role WHERE role_id=?)", roleId);
+        List<String> affected = adminDataMapper.selectRoleUserIds(roleId);
+        adminDataMapper.deleteRolePermission(roleId, permissionId);
+        bumpUserVersions(affected, "SYSTEM");
         org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
                 new org.springframework.transaction.support.TransactionSynchronization() {
 
@@ -174,5 +188,289 @@ public class AdminPermissionService {
                         affected.forEach(id -> sessionRevocationService.revoke("ADMIN", id));
                     }
                 });
+    }
+
+    /**
+     * 查询完整权限编目
+     */
+    public List<PermissionVO> permissions(SessionPrincipal principal) {
+        requireSuperAdmin(principal);
+        return adminDataMapper.selectPermissions().stream().map(row -> {
+                    PermissionVO permissionVO = new PermissionVO();
+                    permissionVO.setId(Long.toString(row.getId()));
+                    permissionVO.setCode(row.getCode());
+                    permissionVO.setName(row.getName());
+                    permissionVO.setModule(row.getModule());
+                    permissionVO.setDescription(row.getDescription());
+                    return permissionVO;
+                }).toList();
+    }
+
+    /**
+     * 查询后台公共枚举选项
+     */
+    public AdminOptionsVO options(SessionPrincipal principal) {
+        requireSuperAdmin(principal);
+        AdminOptionsVO adminOptionsVO = new AdminOptionsVO();
+        adminOptionsVO.setModules(java.util.Arrays.stream(AdminModuleEnum.values())
+                .map(item -> new EnumOptionVO(item.getCode(), item.getDesc())).toList());
+        adminOptionsVO.setAuditActions(java.util.Arrays.stream(com.shiwu.mall.admin.enums.AdminAuditActionEnum.values())
+                .map(item -> new EnumOptionVO(item.getCode(), item.getDesc())).toList());
+        adminOptionsVO.setAuditTargets(java.util.Arrays.stream(AdminAuditTargetEnum.values())
+                .map(item -> new EnumOptionVO(item.getCode(), item.getDesc())).toList());
+        return adminOptionsVO;
+    }
+
+    /**
+     * 查询菜单管理所需的完整数据
+     */
+    public List<AdminMenuVO> adminMenus(SessionPrincipal principal) {
+        requireSuperAdmin(principal);
+        return adminDataMapper.selectAdminMenus().stream().map(row -> {
+                    AdminMenuVO adminMenuVO = new AdminMenuVO();
+                    adminMenuVO.setId(Long.toString(row.getId()));
+                    adminMenuVO.setParentId(row.getParentId() == null ? "" : Long.toString(row.getParentId()));
+                    adminMenuVO.setName(row.getName());
+                    adminMenuVO.setModule(row.getModule());
+                    adminMenuVO.setRouteName(row.getRouteName());
+                    adminMenuVO.setRoutePath(row.getRoutePath());
+                    adminMenuVO.setPermissionCode(row.getPermissionCode());
+                    adminMenuVO.setSortOrder(row.getSortOrder());
+                    adminMenuVO.setStatus(row.getStatus());
+                    return adminMenuVO;
+                }).toList();
+    }
+
+    /**
+     * 新增或编辑角色，内置角色只允许维护展示属性
+     */
+    @Transactional
+    @AuditOperation(module = AdminModuleEnum.ADMIN, action = AdminAuditActionEnum.UPDATE, targetType = AdminAuditTargetEnum.ROLE, targetIdField = "id",
+            summary = "保存后台角色")
+    public void saveRole(RoleSaveRequest request, SessionPrincipal principal) {
+        requireSuperAdmin(principal);
+        Long roleId = parseOptionalId(request.getId());
+        String code = request.getCode().trim();
+        String name = request.getName().trim();
+        if (roleId == null) {
+            Long id = IdGenerator.nextId();
+            try {
+                adminDataMapper.insertRole(id, code, name, request.getStatus(), request.getSortOrder(), principal.getId());
+            } catch (DuplicateKeyException exception) {
+                throw new BusinessException(AdminErrorCode.ROLE_CODE_EXISTS);
+            }
+            return;
+        }
+        List<AdminRoleLockRow> rows = adminDataMapper.selectRoleForUpdate(roleId);
+        if (rows.isEmpty()) {
+            throw new BusinessException(AdminErrorCode.ROLE_NOT_FOUND);
+        }
+        boolean builtIn = Integer.valueOf(1).equals(rows.get(0).getBuiltIn());
+        String existingCode = rows.get(0).getCode();
+        if (builtIn && !existingCode.equals(code)) {
+            throw new BusinessException(AdminErrorCode.BUILT_IN_ROLE_PROTECTED);
+        }
+        try {
+            adminDataMapper.updateRole(roleId, existingCode, name, request.getStatus(), request.getSortOrder(), principal.getId());
+        } catch (DuplicateKeyException exception) {
+            throw new BusinessException(AdminErrorCode.ROLE_CODE_EXISTS);
+        }
+        bumpRoleUsers(roleId);
+    }
+
+    /**
+     * 修改角色启用状态并保护超级管理员安全边界
+     */
+    @Transactional
+    @AuditOperation(module = AdminModuleEnum.ADMIN, action = AdminAuditActionEnum.UPDATE, targetType = AdminAuditTargetEnum.ROLE, targetIdField = "roleIdText",
+            summary = "修改后台角色状态")
+    public void changeRoleStatus(String roleIdText, int status, SessionPrincipal principal) {
+        requireSuperAdmin(principal);
+        long roleId = parseRequiredId(roleIdText);
+        List<AdminRoleLockRow> rows = adminDataMapper.selectRoleForUpdate(roleId);
+        if (rows.isEmpty()) {
+            throw new BusinessException(AdminErrorCode.ROLE_NOT_FOUND);
+        }
+        String code = rows.get(0).getCode();
+        if (status == 0 && "SUPER_ADMIN".equals(code)) {
+            long enabled = adminDataMapper.countEnabledSuperAdmins();
+            if (enabled <= 1) {
+                throw new BusinessException(AdminErrorCode.LAST_SUPER_ADMIN);
+            }
+        }
+        adminDataMapper.updateRoleStatus(roleId, status, principal.getId());
+        bumpRoleUsers(roleId);
+    }
+
+    /**
+     * 覆盖角色权限并清理受影响账号旧会话
+     */
+    @Transactional
+    @AuditOperation(module = AdminModuleEnum.ADMIN, action = AdminAuditActionEnum.UPDATE, targetType = AdminAuditTargetEnum.ROLE, targetIdField = "roleId",
+            summary = "修改角色权限")
+    public void saveRolePermissions(RolePermissionRequest request, SessionPrincipal principal) {
+        requireSuperAdmin(principal);
+        long roleId = parseRequiredId(request.getRoleId());
+        List<String> roleRows = adminDataMapper.selectRoleCodeForUpdate(roleId);
+        if (roleRows.isEmpty()) {
+            throw new BusinessException(AdminErrorCode.ROLE_NOT_FOUND);
+        }
+        Set<Long> permissionIds = request.getPermissionIds().stream().map(this::parseRequiredId).collect(java.util.stream.Collectors.toSet());
+        if (!permissionIds.isEmpty() && adminDataMapper.countPermissions(permissionIds) != permissionIds.size()) {
+            throw new BusinessException(AdminErrorCode.PERMISSION_NOT_FOUND);
+        }
+        if ("SUPER_ADMIN".equals(roleRows.get(0))) {
+            throw new BusinessException(AdminErrorCode.BUILT_IN_SUPER_PERMISSION_PROTECTED);
+        }
+        adminDataMapper.deleteRolePermissions(roleId);
+        for (Long permissionId : permissionIds) {
+            adminDataMapper.insertRolePermission(IdGenerator.nextId(), roleId, permissionId, principal.getId());
+        }
+        bumpRoleUsers(roleId);
+    }
+
+    /**
+     * 新增或编辑权限定义
+     */
+    @Transactional
+    @AuditOperation(module = AdminModuleEnum.ADMIN, action = AdminAuditActionEnum.UPDATE, targetType = AdminAuditTargetEnum.PERMISSION, targetIdField = "id",
+            summary = "保存后台权限")
+    public void savePermission(PermissionSaveRequest request, SessionPrincipal principal) {
+        requireSuperAdmin(principal);
+        Long permissionId = parseOptionalId(request.getId());
+        String module = normalizeModule(request.getModule());
+        if (permissionId == null) {
+            long newPermissionId = IdGenerator.nextId();
+            try {
+                adminDataMapper.insertPermission(newPermissionId, request.getCode().trim(), request.getName().trim(), module,
+                        StringUtils.hasText(request.getDescription()) ? request.getDescription().trim() : "", principal.getId());
+            } catch (DuplicateKeyException exception) {
+                throw new BusinessException(AdminErrorCode.PERMISSION_CODE_EXISTS);
+            }
+            Long superAdminRoleId = adminDataMapper.selectSuperAdminRoleIdForUpdate();
+            if (superAdminRoleId == null) {
+                throw new BusinessException(AdminErrorCode.ROLE_NOT_FOUND);
+            }
+            adminDataMapper.insertRolePermission(IdGenerator.nextId(), superAdminRoleId, newPermissionId, "SYSTEM");
+            return;
+        }
+        List<AdminPermissionLockRow> found = adminDataMapper.selectPermissionForUpdate(permissionId);
+        if (found.isEmpty()) {
+            throw new BusinessException(AdminErrorCode.PERMISSION_NOT_FOUND);
+        }
+        if (!request.getCode().trim().equals(found.get(0).getCode())) {
+            throw new BusinessException(AdminErrorCode.PERMISSION_IN_USE);
+        }
+        try {
+            adminDataMapper.updatePermission(permissionId, request.getCode().trim(), request.getName().trim(), module,
+                    StringUtils.hasText(request.getDescription()) ? request.getDescription().trim() : "", principal.getId());
+        } catch (DuplicateKeyException exception) {
+            throw new BusinessException(AdminErrorCode.PERMISSION_CODE_EXISTS);
+        }
+    }
+
+    /**
+     * 新增或编辑菜单定义，拒绝自环和不存在的父菜单
+     */
+    @Transactional
+    @AuditOperation(module = AdminModuleEnum.ADMIN, action = AdminAuditActionEnum.UPDATE, targetType = AdminAuditTargetEnum.MENU, targetIdField = "id",
+            summary = "保存后台菜单")
+    public void saveMenu(MenuSaveRequest request, SessionPrincipal principal) {
+        requireSuperAdmin(principal);
+        Long menuId = parseOptionalId(request.getId());
+        long parentId = parseRequiredId(request.getParentId());
+        String module = normalizeModule(request.getModule());
+        if (parentId != 0 && adminDataMapper.countMenu(parentId) == 0) {
+            throw new BusinessException(AdminErrorCode.MENU_PARENT_INVALID);
+        }
+        if (menuId != null && menuId == parentId) {
+            throw new BusinessException(AdminErrorCode.MENU_PARENT_INVALID);
+        }
+        String permissionCode = StringUtils.hasText(request.getPermissionCode()) ? request.getPermissionCode().trim() : "";
+        if (StringUtils.hasText(permissionCode) && adminDataMapper.countPermissionCode(permissionCode) == 0) {
+            throw new BusinessException(AdminErrorCode.PERMISSION_NOT_FOUND);
+        }
+        if (menuId == null) {
+            try {
+                adminDataMapper.insertMenu(IdGenerator.nextId(), parentId, request.getName().trim(), module, request.getRouteName().trim(),
+                        request.getRoutePath().trim(), permissionCode, request.getSortOrder(), request.getStatus(), principal.getId());
+            } catch (DuplicateKeyException exception) {
+                throw new BusinessException(AdminErrorCode.MENU_ROUTE_EXISTS);
+            }
+            return;
+        }
+        if (adminDataMapper.countMenu(menuId) == 0) {
+            throw new BusinessException(AdminErrorCode.MENU_NOT_FOUND);
+        }
+        try {
+            adminDataMapper.updateMenu(menuId, parentId, request.getName().trim(), module, request.getRouteName().trim(), request.getRoutePath().trim(),
+                    permissionCode, request.getSortOrder(), request.getStatus(), principal.getId());
+        } catch (DuplicateKeyException exception) {
+            throw new BusinessException(AdminErrorCode.MENU_ROUTE_EXISTS);
+        }
+    }
+
+    /**
+     * 修改菜单启用状态
+     */
+    @Transactional
+    @AuditOperation(module = AdminModuleEnum.ADMIN, action = AdminAuditActionEnum.UPDATE, targetType = AdminAuditTargetEnum.MENU, targetIdField = "menuIdText",
+            summary = "修改后台菜单状态")
+    public void changeMenuStatus(String menuIdText, int status, SessionPrincipal principal) {
+        requireSuperAdmin(principal);
+        long menuId = parseRequiredId(menuIdText);
+        if (adminDataMapper.countMenu(menuId) == 0) {
+            throw new BusinessException(AdminErrorCode.MENU_NOT_FOUND);
+        }
+        adminDataMapper.updateMenuStatus(menuId, status, principal.getId());
+    }
+
+    /**
+     * 要求当前会话属于启用的超级管理员角色
+     */
+    private void requireSuperAdmin(SessionPrincipal principal) {
+        if (principal == null || !principal.getRoleCodes().contains("SUPER_ADMIN")) {
+            throw new org.springframework.security.access.AccessDeniedException("super administrator required");
+        }
+    }
+
+    private long parseRequiredId(String value) {
+        try {
+            return Long.parseLong(value);
+        } catch (RuntimeException exception) {
+            throw new BusinessException(AdminErrorCode.ROLE_NOT_FOUND);
+        }
+    }
+
+    private Long parseOptionalId(String value) {
+        return StringUtils.hasText(value) ? parseRequiredId(value) : null;
+    }
+
+    /**
+     * 规范并校验业务模块编码
+     */
+    private String normalizeModule(String value) {
+        String moduleCode = value == null ? "" : value.trim().toUpperCase();
+        boolean valid = java.util.Arrays.stream(AdminModuleEnum.values())
+                .anyMatch(item -> item.getCode().equals(moduleCode));
+        if (!valid) {
+            throw new BusinessException(AdminErrorCode.PERMISSION_NOT_FOUND);
+        }
+        return moduleCode;
+    }
+
+    private void bumpRoleUsers(long roleId) {
+        List<String> userIds = adminDataMapper.selectRoleUserIds(roleId);
+        bumpUserVersions(userIds, "SYSTEM");
+        userIds.forEach(id -> sessionRevocationService.revoke("ADMIN", id));
+    }
+
+    /**
+     * 先取得账号主键再逐条更新，避免 MySQL 1093 同表更新限制
+     */
+    private void bumpUserVersions(List<String> userIds, String updateBy) {
+        for (String userId : userIds) {
+            adminDataMapper.incrementRoleUserAuthVersion(userId, updateBy);
+        }
     }
 }

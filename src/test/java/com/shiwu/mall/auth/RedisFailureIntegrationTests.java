@@ -80,7 +80,7 @@ class RedisFailureIntegrationTests {
      * 校验故障响应不包含内部依赖描述
      */
     private void assertFailure(HttpResponse<String> response) throws Exception {
-        assertThat(response.statusCode()).isEqualTo(503);
+        assertThat(response.statusCode()).isEqualTo(200);
         JSONObject body = new JSONObject(response.body());
         assertThat(body.getInt("code")).isEqualTo(-1);
         assertThat(response.body()).doesNotContain("private-dependency-detail", "Redis", "Exception");

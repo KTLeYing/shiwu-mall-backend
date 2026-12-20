@@ -47,11 +47,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
      * 依赖故障不降级为密码错误或匿名放行
      */
     @ExceptionHandler(org.springframework.dao.DataAccessException.class)
-    public ResponseEntity<ApiResponse<Void>> handleDependencyFailure(
+    public ApiResponse<Void> handleDependencyFailure(
             org.springframework.dao.DataAccessException exception, HttpServletRequest request) {
         log.error("[系统异常处理]认证数据依赖不可用, path={}", request.getRequestURI(), exception);
-        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(ApiResponse.failure(CommonErrorCode.INTERNAL_ERROR,
-                null, RequestIdFilter.getRequestId(request)));
+        return ApiResponse.failure(CommonErrorCode.INTERNAL_ERROR, null, RequestIdFilter.getRequestId(request));
     }
 
     /**
@@ -81,11 +80,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
      * 记录未知异常的服务端堆栈，并返回 -1 服务端异常码
      */
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ApiResponse<Void>> handleUnexpected(Exception exception, HttpServletRequest request) {
+    public ApiResponse<Void> handleUnexpected(Exception exception, HttpServletRequest request) {
         log.error("[系统异常处理]请求处理失败, method={}, path={}",
                 request.getMethod(), request.getRequestURI(), exception);
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.failure(CommonErrorCode.INTERNAL_ERROR, null, RequestIdFilter.getRequestId(request)));
+        return ApiResponse.failure(CommonErrorCode.INTERNAL_ERROR, null, RequestIdFilter.getRequestId(request));
     }
 
     /**
@@ -122,7 +120,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     /**
-     * 统一框架异常响应，并透传框架提供的 HTTP 状态与响应头
+     * 统一框架异常响应，保留 4xx 框架状态并将 5xx 系统异常归一为 HTTP 200
      */
     @Override
     protected ResponseEntity<Object> handleExceptionInternal(Exception exception, Object body,
@@ -136,7 +134,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                     status.value(), servletRequest.getMethod(), servletRequest.getRequestURI());
         }
         ErrorCode code = status.is5xxServerError() ? CommonErrorCode.INTERNAL_ERROR : CommonErrorCode.REQUEST_ERROR;
-        return errorResponse(code, null, headers, status, request);
+        return errorResponse(code, null, headers, status.is5xxServerError() ? HttpStatus.OK : status, request);
     }
 
     /**

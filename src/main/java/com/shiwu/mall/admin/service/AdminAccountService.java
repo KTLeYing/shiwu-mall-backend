@@ -1,6 +1,7 @@
 package com.shiwu.mall.admin.service;
 
 import java.time.Instant;
+import java.util.UUID;
 
 import com.shiwu.mall.admin.entity.AdminUser;
 import com.shiwu.mall.admin.mapper.AdminUserMapper;
@@ -10,15 +11,20 @@ import com.shiwu.mall.common.security.RealmAccountService;
 import com.shiwu.mall.common.security.SessionPrincipal;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import jakarta.annotation.PostConstruct;
+
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 校验管理员凭证与实时账号版本
  */
 @Service
-@lombok.extern.slf4j.Slf4j
+@Slf4j
+@RequiredArgsConstructor
 public class AdminAccountService implements RealmAccountService {
 
     private final AdminUserMapper adminUserMapper;
@@ -27,17 +33,14 @@ public class AdminAccountService implements RealmAccountService {
 
     private final PasswordEncoder passwordEncoder;
 
-    private final String dummyPasswordHash;
+    private String dummyPasswordHash;
 
     /**
-     * 初始化持久化查询和等价密码校验摘要
+     * 初始化不存在账号时使用的等价校验摘要
      */
-    public AdminAccountService(AdminUserMapper adminUserMapper, AdminPermissionService adminPermissionService,
-            PasswordEncoder passwordEncoder) {
-        this.adminUserMapper = adminUserMapper;
-        this.adminPermissionService = adminPermissionService;
-        this.passwordEncoder = passwordEncoder;
-        this.dummyPasswordHash = passwordEncoder.encode(java.util.UUID.randomUUID().toString());
+    @PostConstruct
+    private void initializeDummyPasswordHash() {
+        dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
     /**

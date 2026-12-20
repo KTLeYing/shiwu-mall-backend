@@ -128,7 +128,12 @@ public class ApiSecurityConfiguration {
                 auth.requestMatchers(HttpMethod.GET, prefix + "/workbench/summary").hasAuthority("workbench:read");
                 auth.requestMatchers(HttpMethod.GET, prefix + "/account/page").hasAuthority("admin:user:read");
                 auth.requestMatchers(HttpMethod.POST, prefix + "/account/change-status").hasAuthority("admin:user:status");
-                auth.requestMatchers(HttpMethod.GET, prefix + "/role/list").hasAuthority("admin:role:read");
+                auth.requestMatchers(HttpMethod.GET, prefix + "/audit/page", prefix + "/role/list", prefix + "/permission/list",
+                        prefix + "/menu/list").authenticated();
+                auth.requestMatchers(HttpMethod.POST, prefix + "/account/create", prefix + "/account/roles",
+                        prefix + "/role/save", prefix + "/role/change-status",
+                        prefix + "/role/permissions", prefix + "/permission/save", prefix + "/menu/save",
+                        prefix + "/menu/change-status").authenticated();
             }
             auth.anyRequest().denyAll();
         });

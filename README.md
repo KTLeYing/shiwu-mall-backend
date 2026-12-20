@@ -104,9 +104,9 @@ H5 提供同类 `/api/h5/auth/csrf`、`login`、`logout`、`me`，并增加 POST
 
 `OPERATOR` 仅有 `workbench:read`，`ADMIN` 额外有 `admin:user:read`，`SUPER_ADMIN` 获得当前全部四项权限。接口路径登记与方法权限均独立校验，菜单和按钮不构成后端授权。管理员必须至少拥有一个启用角色才能登录和保持会话有效，未传 pageSize 时默认返回每页 20 条。菜单读取真实 parent_id 构树，过滤无权限叶子、禁用父链和循环分支，保留有可见孩子的目录。内置 SUPER_ADMIN 的权限关系不可通过撤权服务移除，普通业务保护错误码为 30005。
 
-默认管理端 Cookie 为 `SHIWU_ADMIN_SESSION`、Path `/api/admin`，会员端为 `SHIWU_H5_SESSION`、Path `/api/h5`；均 HttpOnly、SameSite=Lax、浏览器会话 Cookie。生产 HTTPS 设置 `SHIWU_SECURE_COOKIE=true`。仓库命名空间为 `shiwu:session:admin`、`shiwu:session:h5`，索引主体为 `ADMIN:ID`、`H5:ID`。两个限域会话过滤器在 Security 之前执行，没有默认全局会话过滤器。兜底链禁用请求缓存、表单登录、Basic 和默认退出，采用无状态策略，不创建第三套 JSESSIONID 容器会话，仍允许 ERROR 分派输出真实框架 JSON。
+默认管理端 Cookie 为 `SHIWU_ADMIN_SESSION`、Path `/api/admin`，会员端为 `SHIWU_H5_SESSION`、Path `/api/h5`；均 HttpOnly、SameSite=Lax、浏览器会话 Cookie。生产 HTTPS 设置 `SHIWU_SECURE_COOKIE=true`。仓库命名空间为 `shiwu-mall:common:session:admin`、`shiwu-mall:common:session:h5`，索引主体为 `ADMIN:ID`、`H5:ID`。两个限域会话过滤器在 Security 之前执行，没有默认全局会话过滤器。兜底链禁用请求缓存、表单登录、Basic 和默认退出，采用无状态策略，不创建第三套 JSESSIONID 容器会话，仍允许 ERROR 分派输出真实框架 JSON。
 
-空闲/绝对期限分别为 Admin 30 分钟/8 小时，H5 24 小时/7 天，可通过 `app.auth.admin-idle`、`admin-absolute`、`h5-idle`、`h5-absolute` 调整。登录执行认证策略、轮换 ID、显式保存安全上下文；禁用、撤权事务递增 `auth_version`，提交后清理索引，清理失败仍在下次请求通过版本检查失效。最后超管检查锁定 SUPER_ADMIN 角色并使用当前读，禁止自禁用。
+空闲/绝对期限分别为 Admin 1 天/3 天，H5 2 天/7 天，可通过 `app.auth.admin-idle`、`admin-absolute`、`h5-idle`、`h5-absolute` 调整。登录执行认证策略、轮换 ID、显式保存安全上下文；禁用、撤权事务递增 `auth_version`，提交后清理索引，清理失败仍在下次请求通过版本检查失效。最后超管检查锁定 SUPER_ADMIN 角色并使用当前读，禁止自禁用。
 
 安全错误为 HTTP 401/code `10002`、HTTP 403/code `10003`、CSRF HTTP 403/code `10010`。普通 Admin/Member 业务错误为 HTTP 200、`30000`/`40000` 段数字码；登录频率超限为 HTTP 429、`30002`/`40002`。Redis 或认证数据依赖不可用返回 HTTP 503/code `-1`，不降级放行。账号与来源组合 15 分钟内失败 5 次后暂缓 15 分钟，同一来源每分钟最多 30 次；来源仅使用直接连接 IP，不信任任意转发头。
 
@@ -173,7 +173,7 @@ src/main/java/com/shiwu/mall/
 │   └── web/                           # 请求编号、访问日志与脱敏
 ├── admin/
 │   ├── controller/admin/              # 管理端登录、账号及角色接口
-│   ├── service/                       # 管理员认证、管理及权限服务
+│   ├── service/                       # 管理员认证、账号新增授权及角色权限菜单服务
 │   ├── dto/request/                   # ChangeStatusRequest
 │   ├── dto/vo/                        # AdminMeVO、AccountVO、PageVO 等
 │   ├── entity/                        # AdminUser
@@ -317,9 +317,9 @@ Spring Security 的认证、授权和 CSRF 边界通过独立处理器输出同�
 `common.util.RedisUtil` 使用 `@RequiredArgsConstructor` 注入 `StringRedisTemplate` 和统一的 JSON `ObjectMapper`，通过 Spring 注入后使用：
 
 ```java
-redisUtil.set("shiwu:local:demo:message", "你好，拾物", Duration.ofMinutes(5));
-String message = redisUtil.get("shiwu:local:demo:message");
-long count = redisUtil.increment("shiwu:local:demo:counter", 1, Duration.ofMinutes(1));
+redisUtil.set("shiwu-mall:common:demo:message", "你好，拾物", Duration.ofMinutes(5));
+String message = redisUtil.get("shiwu-mall:common:demo:message");
+long count = redisUtil.increment("shiwu-mall:common:demo:counter", 1, Duration.ofMinutes(1));
 ```
 
 - `set`、`get`：字符串读写，未命中返回 null，写入显式设置有效期
@@ -329,7 +329,11 @@ long count = redisUtil.increment("shiwu:local:demo:counter", 1, Duration.ofMinut
 - `setIfAbsent`：原子占位写入与设置有效期
 - `increment`：Lua 原子递增并设置初始过期窗口，后续调用不延长已有窗口
 
-键名由业务统一规划环境与模块前缀。工具不吞掉 Redis 异常，同步返回值接口不用于事务排队或管道回调；复杂分布式锁采用独立方案，登录 Session 仍由 Spring Session 管理。测试使用 Redis 15 号库的随机独占键，覆盖两个工具实例并发调用，仅清理本次测试键。
+Redis 键统一使用 `shiwu-mall:{模块名}:{具体功能}` 格式，每个模块在自己的 `constant.RedisKeyConstant` 中维护前缀和功能键，公共键使用 `common.constant.RedisKeyConstant`。工具不吞掉 Redis 异常，同步返回值接口不用于事务排队或管道回调；复杂分布式锁采用独立方案，登录 Session 仍由 Spring Session 管理。测试使用 Redis 15 号库的随机独占键，覆盖两个工具实例并发调用，仅清理本次测试键。
+
+## 后台操作审计
+
+后台用户、角色、权限和菜单等变更通过 `@AuditOperation` 横向切面记录到 `shiwu_admin_audit_log`。审计写入异步执行，不记录登录和退出；审计请求数据已脱敏，查询页面只对超级管理员开放。业务成功在事务提交后记录，业务异常和系统异常记录对应结果码，审计写入失败不会影响主流程。
 
 ## 代码规范
 

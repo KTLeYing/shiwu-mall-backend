@@ -1,6 +1,7 @@
 package com.shiwu.mall.member.service;
 
 import java.time.Instant;
+import java.util.UUID;
 
 import com.shiwu.mall.common.exception.BusinessException;
 import com.shiwu.mall.common.security.CredentialRules;
@@ -14,32 +15,36 @@ import com.shiwu.mall.member.mapper.MemberUserMapper;
 import com.shiwu.mall.member.security.MemberPrincipal;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import jakarta.annotation.PostConstruct;
+
+import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 实现会员注册及固定身份域认证
  */
 @Service
-@lombok.extern.slf4j.Slf4j
+@Slf4j
+@RequiredArgsConstructor
 public class MemberAccountService implements RealmAccountService {
 
     private final MemberUserMapper memberUserMapper;
 
     private final PasswordEncoder passwordEncoder;
 
-    private final String dummyPasswordHash;
+    private String dummyPasswordHash;
 
     /**
-     * 初始化数据库入口及等价校验摘要
+     * 初始化不存在账号时使用的等价校验摘要
      */
-    public MemberAccountService(MemberUserMapper memberUserMapper, PasswordEncoder passwordEncoder) {
-        this.memberUserMapper = memberUserMapper;
-        this.passwordEncoder = passwordEncoder;
-        this.dummyPasswordHash = passwordEncoder.encode(java.util.UUID.randomUUID().toString());
+    @PostConstruct
+    private void initializeDummyPasswordHash() {
+        dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
     /**

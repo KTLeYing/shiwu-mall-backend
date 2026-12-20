@@ -99,8 +99,8 @@ class HttpAccessLogTests {
     void failedRequestsAlsoLogTheResponse() throws Exception {
         HttpResponse<String> response = client.send(request("/__contract/unexpected").GET().build(),
                 HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-        assertThat(response.statusCode()).isEqualTo(500);
-        assertThat(completedMessages()).contains("status=500", "\"code\":-1");
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(completedMessages()).contains("status=200", "\"code\":-1");
     }
 
     /**

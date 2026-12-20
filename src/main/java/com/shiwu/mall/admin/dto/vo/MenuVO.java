@@ -21,6 +21,11 @@ public class MenuVO {
     private String name;
 
     /**
+     * 所属业务模块编码
+     */
+    private String module;
+
+    /**
      * 前端静态路由白名单中的路由名称
      */
     private String routeName;

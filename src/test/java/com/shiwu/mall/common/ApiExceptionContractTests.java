@@ -44,7 +44,7 @@ class ApiExceptionContractTests {
      */
     @Test
     void invalidControllerReturnValueIsAServerError() throws Exception {
-        assertError(send("GET", "/__contract/invalid-return", null), 500, -1);
+        assertError(send("GET", "/__contract/invalid-return", null), 200, -1);
     }
 
     /**
@@ -156,7 +156,7 @@ class ApiExceptionContractTests {
     @Test
     void unexpectedExceptionHidesInternalDetails() throws Exception {
         HttpResponse<String> response = send("GET", "/__contract/unexpected", null);
-        assertError(response, 500, -1);
+        assertError(response, 200, -1);
         assertThat(response.body()).doesNotContain("private-database-password", "IllegalStateException", "stackTrace");
     }
 
@@ -179,12 +179,12 @@ class ApiExceptionContractTests {
     }
 
     /**
-     * 验证容器服务端错误使用 -1 并保留原始错误状态
+         * 验证容器服务端错误使用 -1 并统一返回 HTTP 200
      */
     @Test
     void servletServerErrorsUseTheInternalErrorCode() throws Exception {
         HttpResponse<String> response = send("GET", "/__contract/servlet-server-error", null);
-        assertError(response, 500, -1);
+        assertError(response, 200, -1);
         assertThat(response.body()).doesNotContain("private-servlet-server-detail");
     }
 

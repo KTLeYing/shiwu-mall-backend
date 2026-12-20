@@ -2,12 +2,12 @@ package com.shiwu.mall.admin.config;
 
 import com.shiwu.mall.common.security.CredentialRules;
 import com.shiwu.mall.common.util.IdGenerator;
+import com.shiwu.mall.admin.mapper.AdminDataMapper;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -19,7 +19,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Component
 public class AdminBootstrap implements ApplicationRunner {
 
-    private final JdbcTemplate jdbcTemplate;
+    private final AdminDataMapper adminDataMapper;
 
     private final TransactionTemplate transactionTemplate;
 
@@ -38,13 +38,13 @@ public class AdminBootstrap implements ApplicationRunner {
     /**
      * 读取外部注入的初始化凭证
      */
-    public AdminBootstrap(JdbcTemplate jdbcTemplate, TransactionTemplate transactionTemplate, PasswordEncoder passwordEncoder,
+    public AdminBootstrap(AdminDataMapper adminDataMapper, TransactionTemplate transactionTemplate, PasswordEncoder passwordEncoder,
             @Value("${app.auth.bootstrap.username:}") String username,
             @Value("${app.auth.bootstrap.password:}") String password,
             @Value("${app.auth.demo.enabled:false}") boolean demoEnabled,
             @Value("${app.auth.demo.password:}") String demoPassword,
             org.springframework.core.env.Environment environment) {
-        this.jdbcTemplate = jdbcTemplate;
+        this.adminDataMapper = adminDataMapper;
         this.transactionTemplate = transactionTemplate;
         this.passwordEncoder = passwordEncoder;
         this.username = username;
@@ -60,9 +60,9 @@ public class AdminBootstrap implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments arguments) {
         transactionTemplate.executeWithoutResult(status -> {
-            jdbcTemplate.queryForObject("SELECT id FROM shiwu_admin_role WHERE code='SUPER_ADMIN' FOR UPDATE", Long.class);
-            Long count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM shiwu_admin_user", Long.class);
-            if (count != null && count == 0 && !username.isBlank()) {
+            adminDataMapper.selectSuperAdminRoleIdForUpdate();
+            long count = adminDataMapper.countAdmins();
+            if (count == 0 && !username.isBlank()) {
                 create(username, password, "初始超级管理员", "SUPER_ADMIN");
             }
             if (demoEnabled) {
@@ -84,17 +84,13 @@ public class AdminBootstrap implements ApplicationRunner {
         if (!CredentialRules.usernameValid(normalized) || !CredentialRules.passwordValid(password)) {
             throw new IllegalStateException("初始账号或密码不符合安全要求");
         }
-        Long existing = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM shiwu_admin_user WHERE username=?", Long.class, normalized);
-        if (existing != null && existing > 0) {
+        if (adminDataMapper.countAdminByUsername(normalized) > 0) {
             return;
         }
         Long id = IdGenerator.nextId();
-        jdbcTemplate.update("INSERT INTO shiwu_admin_user(id,username,password_hash,display_name,status,auth_version,create_by,update_by) "
-                + "VALUES(?,?,?,?,1,0,'SYSTEM','SYSTEM')",
-                id, normalized, passwordEncoder.encode(password), displayName);
-        Long roleId = jdbcTemplate.queryForObject("SELECT id FROM shiwu_admin_role WHERE code=?", Long.class, role);
-        jdbcTemplate.update("INSERT INTO shiwu_admin_user_role(id,user_id,role_id,create_by,update_by) VALUES(?,?,?,'SYSTEM','SYSTEM')",
-                IdGenerator.nextId(), id, roleId);
+        adminDataMapper.insertAdmin(id, normalized, passwordEncoder.encode(password), displayName, "SYSTEM");
+        Long roleId = adminDataMapper.selectRoleIdForUpdate(role);
+        adminDataMapper.insertUserRole(IdGenerator.nextId(), id, roleId, "SYSTEM");
         log.info("[登录处理]初始管理账号创建成功, accountId={}, role={}", id, role);
     }
 }

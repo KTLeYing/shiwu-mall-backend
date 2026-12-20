@@ -9,6 +9,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.webmvc.error.ErrorController;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -21,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class GlobalErrorController implements ErrorController {
 
     /**
-     * 保留容器错误状态并返回安全的通用业务响应
+     * 将容器错误转换为安全的通用业务响应
      */
     @RequestMapping("${server.error.path:/error}")
     public ApiResponse<Void> error(HttpServletRequest request, HttpServletResponse response) {
@@ -33,6 +34,7 @@ public class GlobalErrorController implements ErrorController {
                 log.error("[Servlet异常处理]请求处理失败, status={}, requestId={}",
                         response.getStatus(), RequestIdFilter.getRequestId(request), throwable);
             }
+            response.setStatus(HttpStatus.OK.value());
         }
         return ApiResponse.failure(serverError ? CommonErrorCode.INTERNAL_ERROR : CommonErrorCode.REQUEST_ERROR,
                 null, RequestIdFilter.getRequestId(request));

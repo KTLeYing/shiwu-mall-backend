@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @RequestMapping("/api/h5/test")
-public class HelloController {
+public class H5HelloController {
 
     /**
      * 返回包含问候信息和请求编号的统一响应

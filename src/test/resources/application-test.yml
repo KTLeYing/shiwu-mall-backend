@@ -21,8 +21,8 @@ spring:
       database: 15
 app:
   auth:
-    session-prefix: shiwu:auth-test:${random.uuid}:session
-    login-prefix: shiwu:auth-test:${random.uuid}:login
+    session-prefix: shiwu-mall:common:auth-test:${random.uuid}:session
+    login-prefix: shiwu-mall:common:auth-test:${random.uuid}:login
     bootstrap:
       username: test_super
       password: TestOnlyPassword!23

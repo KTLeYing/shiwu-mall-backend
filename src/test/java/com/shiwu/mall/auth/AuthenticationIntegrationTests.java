@@ -378,7 +378,7 @@ class AuthenticationIntegrationTests {
         assertCode(browser.login("admin", "operator", browser.csrf("admin")), 200, 0);
         session = adminSessionRepository.findById(browser.sessionId("admin"));
         SecurityContext applicationContext = session.getAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY);
-        ((SessionPrincipal) applicationContext.getAuthentication().getPrincipal()).setLoginAt(Instant.now().minus(Duration.ofHours(9)));
+        ((SessionPrincipal) applicationContext.getAuthentication().getPrincipal()).setLoginAt(Instant.now().minus(Duration.ofDays(4)));
         session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, applicationContext);
         adminSessionRepository.save(session);
         assertCode(browser.send("GET", "/api/admin/auth/me", null, null), 401, 10002);

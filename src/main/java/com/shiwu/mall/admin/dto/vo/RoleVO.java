@@ -31,6 +31,11 @@ public class RoleVO {
     private Integer status;
 
     /**
+     * 角色展示排序值，数值越小越靠前
+     */
+    private Integer sortOrder;
+
+    /**
      * 该角色关联的权限编码列表
      */
     private List<String> permissionCodes;

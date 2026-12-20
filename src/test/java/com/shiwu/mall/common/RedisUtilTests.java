@@ -171,7 +171,7 @@ class RedisUtilTests {
      * 分配本测试独占的 Redis 键
      */
     private String ownedKey() {
-        String key = "shiwu:redis-util-test:" + UUID.randomUUID();
+        String key = "shiwu-mall:common:test-redis-util:" + UUID.randomUUID();
         ownedKeys.add(key);
         return key;
     }

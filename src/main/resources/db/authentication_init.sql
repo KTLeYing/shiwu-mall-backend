@@ -10,10 +10,10 @@ INSERT INTO `shiwu_admin_role` (
 INSERT INTO `shiwu_admin_permission` (
   `id`, `code`, `name`, `module`, `description`, `create_by`, `update_by`
 ) VALUES
-  (1, 'workbench:read', '查看工作台', 'workbench', '查看当前运营概况', 'SYSTEM', 'SYSTEM'),
-  (2, 'admin:user:read', '查看管理员', 'admin', '查询管理员账号', 'SYSTEM', 'SYSTEM'),
-  (3, 'admin:user:status', '启停管理员', 'admin', '修改管理员状态', 'SYSTEM', 'SYSTEM'),
-  (4, 'admin:role:read', '查看角色权限', 'admin', '查询角色权限列表', 'SYSTEM', 'SYSTEM');
+  (1, 'workbench:read', '查看工作台', 'WORKBENCH', '查看当前运营概况', 'SYSTEM', 'SYSTEM'),
+  (2, 'admin:user:read', '查看管理员', 'ADMIN', '查询管理员账号', 'SYSTEM', 'SYSTEM'),
+  (3, 'admin:user:status', '启停管理员', 'ADMIN', '修改管理员状态', 'SYSTEM', 'SYSTEM'),
+  (4, 'admin:role:read', '查看角色权限', 'ADMIN', '查询角色权限列表', 'SYSTEM', 'SYSTEM');
 
 INSERT INTO `shiwu_admin_role_permission` (
   `id`, `role_id`, `permission_id`, `create_by`, `update_by`
@@ -27,8 +27,8 @@ INSERT INTO `shiwu_admin_role_permission` (
   (7, 3, 4, 'SYSTEM', 'SYSTEM');
 
 INSERT INTO `shiwu_admin_menu` (
-  `id`, `parent_id`, `name`, `route_name`, `route_path`, `permission_code`, `sort_order`, `status`, `create_by`, `update_by`
+  `id`, `parent_id`, `name`, `module`, `route_name`, `route_path`, `permission_code`, `sort_order`, `status`, `create_by`, `update_by`
 ) VALUES
-  (1, 0, '工作台', 'workbench', '/', 'workbench:read', 1, 1, 'SYSTEM', 'SYSTEM'),
-  (2, 0, '管理员', 'accounts', '/accounts', 'admin:user:read', 2, 1, 'SYSTEM', 'SYSTEM'),
-  (3, 0, '角色权限', 'roles', '/roles', 'admin:role:read', 3, 1, 'SYSTEM', 'SYSTEM');
+  (1, 0, '工作台', 'WORKBENCH', 'workbench', '/', 'workbench:read', 1, 1, 'SYSTEM', 'SYSTEM'),
+  (2, 0, '管理员', 'ADMIN', 'accounts', '/accounts', 'admin:user:read', 2, 1, 'SYSTEM', 'SYSTEM'),
+  (3, 0, '角色权限', 'ADMIN', 'roles', '/roles', 'admin:role:read', 3, 1, 'SYSTEM', 'SYSTEM');

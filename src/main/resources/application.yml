@@ -31,9 +31,9 @@ logging:
 app:
   auth:
     secure-cookie: ${SHIWU_SECURE_COOKIE:false}
-    admin-idle: 30m
-    admin-absolute: 8h
-    h5-idle: 24h
+    admin-idle: 1d
+    admin-absolute: 3d
+    h5-idle: 2d
     h5-absolute: 7d
     bootstrap:
       username: ${SHIWU_BOOTSTRAP_USERNAME:mazhenle}

@@ -26,7 +26,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/h5/auth")
 @RequiredArgsConstructor
-public class MemberAuthController {
+public class H5MemberAuthController {
 
     private final LoginFlow loginFlow;
 

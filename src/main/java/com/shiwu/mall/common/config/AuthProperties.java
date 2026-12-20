@@ -2,6 +2,8 @@ package com.shiwu.mall.common.config;
 
 import java.time.Duration;
 
+import com.shiwu.mall.common.constant.RedisKeyConstant;
+
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
@@ -14,15 +16,15 @@ public class AuthProperties {
 
     private boolean secureCookie;
 
-    private String sessionPrefix = "shiwu:session";
+    private String sessionPrefix = RedisKeyConstant.SESSION_PREFIX;
 
-    private String loginPrefix = "shiwu:login";
+    private String loginPrefix = RedisKeyConstant.LOGIN_PREFIX;
 
-    private Duration adminIdle = Duration.ofMinutes(30);
+    private Duration adminIdle = Duration.ofDays(1);
 
-    private Duration adminAbsolute = Duration.ofHours(8);
+    private Duration adminAbsolute = Duration.ofDays(3);
 
-    private Duration h5Idle = Duration.ofHours(24);
+    private Duration h5Idle = Duration.ofDays(2);
 
     private Duration h5Absolute = Duration.ofDays(7);
 

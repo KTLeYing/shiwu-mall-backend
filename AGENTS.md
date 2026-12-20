@@ -1,33 +1,223 @@
-# 后端开发约定
+# 拾物商城后端开发规范
 
-- 直接在当前 main 分支开发，不创建其他分支或 worktree
-- 后续业务默认支持多个 Pod 实例部署：关键状态放共享 MySQL、Redis 或对象存储，不依赖进程内状态；并发修改使用事务、唯一约束、原子命令等合适机制，明确幂等和一致性边界。多实例配置会话命名空间、序列化、可信代理与雪花节点编号，新增能力按需验证跨实例行为
-- 通用 Redis 操作通过 common.util.RedisUtil 注入使用，业务键包含环境和业务前缀，写缓存显式提供有效期，异常向上抛出；复杂分布式锁按业务另行设计，setIfAbsent 不等同于完整分布式锁，登录 Session 继续使用 Spring Session 仓库
-- 前端用户提示不展示 requestId，请求编号保留在接口协议、错误对象及后端日志中用于排查
-- 业务模块统一分层：controller 下按 h5、admin 区分端，service 直接使用具体类，不额外建立接口及 impl；dto 下分 request、vo，数据库实体放 entity，Mapper 放 mapper；ErrorCode 契约及实现归入对应模块的 exception 包，enums 仅放业务枚举，constant、config 按实际职责和需要建立
-- 请求体使用 XxxRequest，业务响应数据类使用 XxxVO；基础响应容器单独使用 common.response.ApiResponse，不按业务 VO 命名或放入 dto.vo，业务专属 DTO 放所属业务模块，共用 DTO 放 common.dto；数据库实体不直接作为接口响应
-- 数据库脚本放在 src/main/resources/db，使用普通业务文件名，如 authentication_schema.sql、authentication_init.sql；不使用 Flyway、migration 目录或 V1 等版本前缀，正常环境手动初始化
-- 表名使用 shiwu_模块_具体用途；MySQL 建表使用反引号、中文字段与表注释，每条 SQL 之间留空行
-- 字符字段声明长度使用 2 的幂，例如 VARCHAR(16)、VARCHAR(32)、VARCHAR(64)、VARCHAR(128)、VARCHAR(256)，按业务需要选取足够容量；整数按 BIGINT、INT、TINYINT 等类型声明，不添加显示宽度，不将业务校验或算法字节边界机械改成 2 的幂
-- 索引名使用 类型_字段名：唯一索引 uk_字段名，普通索引 idx_字段名，联合索引按列顺序连接字段名，例如 uk_user_id_role_id、idx_role_id；索引名不包含系统、模块或表名前缀，主键保持 PRIMARY KEY
-- 仅主键 id 设置 NOT NULL，其他字段允许 NULL 且配置默认值；不设置外键，保留必要的主键、唯一及普通索引，业务校验关联有效性和必填字段
-- 业务新增主键统一使用 common.util.IdGenerator.nextId()，返回 Long，内部复用 MyBatis-Plus 雪花生成器；业务代码不直接调用 IdWorker，不使用数据库自增，对外 ID 使用字符串，初始化字典保留固定 ID
-- 所有表包含 create_time、update_time、create_by、update_by，时间默认 CURRENT_TIMESTAMP，不设置自动更新时间，业务显式维护更新审计信息；可空字段读取时避免拆箱空指针，认证数据不完整时拒绝认证
+本文件是后端工程的统一编码约束。新增模块、接口、数据库脚本和测试都应遵循本文件；已有代码与本规范不一致时，修改相关代码时一并收敛，避免一次性大范围重写。
 
-- 保持 Java 17 与 Maven Wrapper 3.9.11，未经任务要求不升级基础版本。
-- 统一响应的 code 使用 int：0 成功，非零失败，-1 服务端异常。
-- 公共错误码使用 10000—19999；测试模块使用 20000—29999。新增业务模块独立维护 ErrorCode 枚举并分配不重叠区间，不将业务错误集中塞入公共枚举。
-- 错误枚举仅维护整数 code 和中文 message，例如 VALIDATION_ERROR(10000, "请求参数校验失败")。BusinessException 只携带 ErrorCode，不指定 HTTP 状态，不维护 HTTP 状态到业务错误码的逐项映射。
-- DTO 使用普通类、独立字段和 Lombok @Data，避免 record。枚举、异常等按职责使用 @Getter，不为不可变对象生成无意义的 setter。
-- 密码长度统一为 6 至 64 个 Unicode 码点，UTF-8 编码不超过 BCrypt 的 72 字节边界；后端 passwordValid、前端注册表单及提示文案保持一致
-- 仅执行依赖赋值的构造方法使用 @RequiredArgsConstructor 和 final 字段；带初始化、校验、父类调用或 @Value 参数的构造方法保留必要逻辑。使用 @Qualifier 的依赖将注解放在字段上，由项目 lombok.config 复制到生成的构造参数
-- 依赖字段与参数使用明确名称，例如 loginFlow、adminPermissionService、memberAccountService、jdbcTemplate、passwordEncoder、adminSessionRepository，避免 flow、permissions、accounts、jdbc、encoder、sessions 等泛称或缩写
-- VO 局部变量按类型或职责命名，例如 csrfVO、summaryVO、pageVO、adminMeVO，简单上下文可使用 vo，不使用 response 或 XxxResponse 命名 VO 变量；集合使用 menuVOs、fieldViolationVOs 等名称，HTTP 响应对象按其传输职责命名
-- DTO、实体及基础响应类的字段使用中文多行 JavaDoc，说明字段含义，状态值、ID 表示方式及关键约束按需补充；注释放在字段注解之前，末尾不加句号
-- 类、接口、构造方法和方法使用简单的中文多行 JavaDoc，禁止把文档注释写在一行，注释末尾不加句号
-- 类体开头留一个空行，字段间合理留空行；if、else、循环等控制语句始终使用大括号。
-- 业务关键日志使用 SLF4J 参数占位符，格式为 [业务名称处理]描述, key1={}, key2={}。
-- 请求与响应日志由 common.web 统一入口维护，统一使用 [接口请求处理] 前缀，以“接收请求”和“请求处理完成”区分，Controller 不重复打印。敏感字段脱敏，不打印认证头、Cookie；正文保留大小限制，不改变真实请求响应内容。
-- 公共组件不得依赖具体业务模块。中文提示面向用户，未知异常只向前端返回安全提示。
-- 业务失败按 JSON code 判断，业务异常默认 HTTP 200。框架错误原样保留默认 HTTP 状态和必要响应头；框架请求错误统一返回 REQUEST_ERROR，服务端异常统一返回 -1，不为各个 HTTP 状态定义单独的业务错误码。
-- 修改协议时同步 H5 响应解析和文档；通过 Maven verify 验证后端，涉及前端协议时运行 H5 test、lint、build。
+## 开发与技术基线
+
+- 直接在当前 `main` 分支开发，不创建其他分支、worktree 或临时提交
+- 使用 Java 17 和项目 Maven Wrapper 3.9.11，未经明确任务要求不得升级基础版本
+- 后端模块使用 Spring Boot、Spring Security、Spring Session Redis、MyBatis-Plus、MySQL 和 Redis
+- 编码、源码文件、SQL 文件和日志统一使用 UTF-8
+- 不在源码、提交、日志或回复中暴露本地数据库密码、Redis 密码、初始化密码和 Cookie
+
+## 包结构与职责
+
+业务模块统一使用以下分层，按实际职责创建目录：
+
+```text
+com.shiwu.mall
+├── common
+│   ├── config       公共配置
+│   ├── constant     公共常量
+│   ├── controller   全局 Web 边界
+│   ├── dto          共用请求和响应对象
+│   ├── exception    ErrorCode、公共异常和全局异常处理
+│   ├── response     ApiResponse 基础响应容器
+│   ├── security     公共认证、会话和安全策略
+│   ├── util         IdGenerator、RedisUtil 等通用工具
+│   └── web          请求编号、统一访问日志和脱敏
+├── admin
+│   ├── controller/admin
+│   ├── service
+│   ├── dto/request
+│   ├── dto/vo
+│   ├── entity
+│   ├── mapper
+│   ├── enums
+│   ├── exception
+│   ├── constant
+│   └── config
+└── member
+    └── 使用与 admin 相同的业务分层
+```
+
+- `controller` 只负责协议转换、参数校验、调用 Service 和组装 `ApiResponse`
+- `controller` 下按端划分 `h5`、`admin`，接口路径分别使用 `/api/h5/模块名/` 和 `/api/admin/模块名/`
+- Controller 类名按端统一命名：H5 使用 `H5xxxController`，管理后台使用 `AdminxxxController`
+- `service` 直接使用具体业务类，不额外创建无实际价值的 `interface` 和 `impl`
+- `dto/request` 放接口请求对象，`dto/vo` 放业务响应对象，数据库实体不直接作为接口响应
+- `mapper` 负责全部业务数据库访问，复杂事务和业务规则放在 Service
+- 业务 Service 禁止直接注入或调用 `JdbcTemplate`，统一通过 MyBatis-Plus Mapper 或模块 Mapper 访问数据库
+- Mapper 统一放置 SQL、结果映射和分页查询；Service 不拼接 SQL、不处理 `ResultSet`
+- `JdbcTemplate` 仅允许用于测试夹具、数据库基础设施或确有必要的启动期数据库检查，并应在代码中说明原因
+- `enums` 只放业务枚举，错误码及其实现放对应模块的 `exception`
+- 业务枚举统一维护大写 `code` 和简短中文 `desc`，例如 `WORKBENCH("WORKBENCH", "工作台")`
+- 前端下拉选项由后端枚举提供，禁止在多个页面重复维护同一组选项
+- 公共组件不得依赖具体业务模块，跨模块能力下沉到 `common`
+
+## 类、字段和 Lombok
+
+- 可变 DTO、VO、Entity 使用普通字段和 Lombok `@Data`，不使用 `record`
+- Lombok 注解必须通过显式 import 使用，例如 `import lombok.extern.slf4j.Slf4j;` 后写 `@Slf4j`，禁止写 `@lombok.extern.slf4j.Slf4j`、`@lombok.Data` 等全限定注解
+- 纯依赖注入类使用 `@RequiredArgsConstructor` 和 `final` 字段，不手写重复构造方法
+- 带初始化、校验、父类调用、`@Value` 参数或特殊装配逻辑的构造方法保留显式实现，并添加中文 JavaDoc 说明原因；例如认证服务需要生成 dummy 密码摘要时不得为了套用注解破坏初始化逻辑
+- 枚举和值对象优先使用 `@Getter`，不为不可变对象生成无意义的 setter
+- 使用 `@Qualifier` 时将注解放在字段上，由 `lombok.config` 复制到生成的构造参数
+- 使用完整、明确的职责名称，例如 `loginFlow`、`adminPermissionService`、`adminDataMapper`、`passwordEncoder`、`adminSessionRepository`
+- 避免使用 `flow`、`permissions`、`accounts`、`jdbc`、`encoder`、`sessions` 等含义不清的短名称
+- VO 局部变量按类型或职责命名，例如 `csrfVO`、`summaryVO`、`pageVO`、`adminMeVO`，不使用 `response` 或 `XxxResponse`
+- 集合变量使用复数或类型对应名称，例如 `menuVOs`、`fieldViolationVOs`
+- 类体开头空一行，字段和方法之间按职责分组并留空行
+- `if`、`else`、循环、`try` 等控制语句始终使用大括号
+
+## 注释与 JavaDoc
+
+- 类、接口、构造方法和公共方法添加简短中文多行 JavaDoc
+- DTO、VO、Entity 和基础响应类的每个关键字段添加中文多行 JavaDoc
+- 注释说明字段含义、状态值、ID 表示方式、密码约束和重要业务边界
+- 字段注释放在字段注解之前
+- 注释最后不加句号，不写无实际信息的“设置属性”类注释
+- 文档注释必须使用多行格式，不写成单行注释
+
+```java
+/**
+ * 返回管理员当前可用的菜单信息
+ */
+public class MenuVO {
+
+    /**
+     * 菜单 ID，以字符串返回
+     */
+    private String id;
+}
+```
+
+## 接口、响应与错误处理
+
+- 基础响应容器统一使用 `common.response.ApiResponse`，不命名为 `ApiVO`
+- 业务数据对象统一命名为 `XxxVO`，请求对象统一命名为 `XxxRequest`
+- `ApiResponse.code` 使用 `int`：`0` 表示成功，非零表示失败，`-1` 表示服务端异常
+- 公共错误码使用 `10000—19999`，测试模块使用 `20000—29999`，各业务模块独立维护不重叠区间
+- 错误枚举只维护整数 `code` 和中文 `message`，例如 `VALIDATION_ERROR(10000, "请求参数校验失败")`
+- `BusinessException` 只携带业务 `ErrorCode`，不在业务异常中维护 HTTP 状态映射
+- 业务失败默认返回 HTTP 200，由前端判断 JSON 中的 `code`
+- 数据库唯一键冲突必须转换为明确的业务错误码，例如角色编码重复、权限编码重复、菜单路由重复，不得让重复键异常直接变成系统异常
+- 业务错误码和 `-1` 系统异常码统一通过 JSON 响应返回，默认 HTTP 状态为 200；鉴权边界仍按安全链策略处理
+- 认证失败、权限不足、CSRF 失败、参数错误和 404 等框架边界保留对应 HTTP 状态；依赖故障归类为 `-1` 系统异常并返回 HTTP 200
+- 全局异常处理统一返回安全提示；未知异常对外返回 `-1`，详细堆栈只写服务端日志
+- 业务提示使用中文，禁止把 SQL、堆栈、内部类名、Redis 键名和请求编号拼进用户消息
+- `requestId` 保留在响应协议、错误对象和日志中供排查，但 H5 和 Admin 页面不得展示
+- 参数校验使用 Bean Validation，字段错误统一转换为字段名和中文提示
+
+## 日志规范
+
+- 业务关键逻辑使用 SLF4J 参数占位符，格式统一为：`[业务名称处理]描述, key1={}, key2={}`
+- 例：`log.info("[账号状态处理]账号状态变更, operatorId={}, targetId={}, status={}", operatorId, targetId, status)`
+- 请求和响应由 `common.web` 的统一入口记录，Controller 不重复打印同一请求
+- 请求和响应日志统一使用 `[接口请求处理]` 前缀，分别描述“接收请求”和“请求处理完成”
+- 日志应包含方法、路径、状态、耗时和必要业务标识，避免打印完整敏感对象
+- 密码、Token、Cookie、Authorization、手机号等敏感字段必须脱敏或不记录
+- 请求正文和响应正文遵循大小上限，超限记录省略说明，不改变真实接口数据
+- 认证、权限、会话、数据变更等关键操作记录业务日志，日志内容不能依赖单机内存状态
+- 不使用 `System.out.println`，不在循环中无条件打印大量日志，不把异常静默吞掉
+
+## 数据库表设计
+
+- MySQL 表名使用 `shiwu_模块_具体表名`，例如 `shiwu_admin_role`
+- 表注释使用中文，格式为“拾物商城系统-模块-具体表”，字段注释使用中文
+- 建表脚本放在 `src/main/resources/db`，使用 `authentication_schema.sql`、`authentication_init.sql` 等普通文件名
+- 不使用 Flyway、`migration` 目录或 `V1__`、`V2__` 版本前缀，按项目约定手动初始化
+- 建表语句使用反引号，每条 SQL 语句之间留一个空行
+- 仅主键 `id` 使用 `NOT NULL`，其他字段允许为空并配置默认值，由业务逻辑控制必填性
+- 不设置外键，使用主键、唯一索引和普通索引保障必要约束，关联有效性由业务校验
+- 所有业务表包含 `create_time`、`update_time`、`create_by`、`update_by`
+- 时间字段默认 `CURRENT_TIMESTAMP`，不设置数据库自动更新时间，更新时由业务显式维护审计字段
+- 主键不使用数据库自增，业务代码使用 `IdGenerator.nextId()` 生成 Long 雪花 ID
+- 对外返回的 Long ID 使用字符串，避免 JavaScript 精度丢失；初始化字典数据可以保留固定 ID
+- 字符字段长度按业务容量选择 2 的幂，优先使用 `VARCHAR(16)`、`VARCHAR(32)`、`VARCHAR(64)`、`VARCHAR(128)`、`VARCHAR(256)`
+- 不将密码的 BCrypt 72 字节边界、手机号长度等业务规则机械改成 2 的幂
+- 整数使用 `BIGINT`、`INT`、`TINYINT` 等类型，不添加 MySQL 整数显示宽度
+- 状态字段明确注释取值，例如 `1：启用，0：禁用`
+
+标准建表示例：
+
+```sql
+CREATE TABLE `shiwu_demo_item` (
+  `id` bigint NOT NULL COMMENT '主键ID',
+  `name` varchar(128) DEFAULT '' COMMENT '名称',
+  `status` tinyint DEFAULT 1 COMMENT '状态，1：启用，0：禁用',
+  `create_time` timestamp DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `update_time` timestamp DEFAULT CURRENT_TIMESTAMP COMMENT '更新时间',
+  `create_by` varchar(64) DEFAULT '' COMMENT '创建人',
+  `update_by` varchar(64) DEFAULT '' COMMENT '更新人',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_name` (`name`),
+  KEY `idx_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='拾物商城系统-示例模块-示例表';
+```
+
+## 索引与 SQL
+
+- 唯一索引命名为 `uk_字段名`，普通索引命名为 `idx_字段名`
+- 联合索引按列顺序连接字段名，例如 `uk_user_id_role_id`、`idx_role_id_status`
+- 索引名称不包含系统名、模块名或表名前缀，主键保持 `PRIMARY KEY`
+- 查询只选择需要字段，列表接口必须有稳定排序和分页上限
+- 写操作使用事务，检查并发更新、唯一冲突、幂等和回滚边界
+- 数据库异常向上抛出，不把连接失败伪装成“账号不存在”或普通业务失败
+- 从可空数据库字段读取时避免直接拆箱，认证数据不完整时拒绝认证
+
+## 认证、权限与会话
+
+- H5 和 Admin 使用独立会话、Cookie 名称、路径和 Redis 命名空间，不允许跨端互认
+- 当前采用 Session + Redis，登录会话由 Spring Session 管理，不自行把 Session 替换成 JWT
+- 写请求必须校验 CSRF，认证、授权和会话版本由后端最终判断
+- 前端隐藏菜单和按钮只用于界面体验，不能代替后端接口鉴权
+- 每个管理接口明确声明所需权限；角色、权限、菜单写操作由后端再次校验超级管理员身份
+- 后台管理员新增和角色授权由超级管理员专属执行；对应接口即使通过登录校验，也必须由业务层返回 `SUPER_ADMIN_REQUIRED` 业务错误码
+- 角色或权限发生影响权限快照的变更时，递增受影响账号的 `auth_version` 并清理旧会话
+- 密码长度为 6 至 64 个 Unicode 码点，UTF-8 编码不超过 BCrypt 的 72 字节边界
+- 初始账号凭证只从本地忽略配置读取，不写入 SQL、源码、测试固定值或提交历史
+
+## Redis 与多 Pod
+
+- 通用 Redis 操作统一注入 `common.util.RedisUtil`
+- Redis Key 统一使用 `{项目名}:{模块名}:{具体功能}` 格式，当前项目标准前缀为 `shiwu-mall:{module}:{feature}`，名称使用小写和冒号分隔
+- 每个业务模块独立维护自己的 `constant.RedisKeyConstant`，公共键维护在 `common.constant.RedisKeyConstant`；业务代码禁止散落 Redis 字符串字面量
+- 需要账号、租户、环境或随机标识时，只能追加在模块和功能前缀之后，例如 `shiwu-mall:admin:account:{accountId}`、`shiwu-mall:common:login:ADMIN:ip:{digest}`
+- Redis 键由常量类统一拼接，测试键也遵循相同格式并使用独立测试功能段，不得使用无项目名前缀的临时键
+- Redis 键包含环境、模块和业务前缀，写入必须显式设置有效期
+- `RedisUtil` 异常向上抛出，不把 Redis 故障静默转换成缓存未命中
+- `setIfAbsent` 是原子占位写入，不等同于完整分布式锁；复杂锁按业务另行设计
+- 计数、限流、幂等和会话状态必须使用 Redis 原子命令或 Lua，不能依赖进程内 Map
+- 默认按多个 Pod 部署设计：关键状态放共享 MySQL、Redis 或对象存储
+- 并发修改明确事务、唯一约束、原子操作、幂等键和一致性边界
+- 多实例部署还需验证 Redis 高可用、会话命名空间、序列化、可信代理、雪花节点编号和滚动发布
+
+## 测试与验证
+
+- 修改后端协议、鉴权、数据库或公共组件，至少执行 `./mvnw.cmd verify`
+- 只修改源码并需要快速检查时可执行 `./mvnw.cmd -DskipTests compile`
+- 新增业务逻辑测试成功、失败、边界、并发和权限拒绝场景，不写只重复实现细节的测试
+- 数据库脚本测试应检查表名、字段、默认值、索引、注释和初始化数据
+- Redis 测试使用独占随机键，只清理测试创建的数据，不执行 `flushDB`
+- 涉及前端响应协议时同步运行 H5 和 Admin 的 `pnpm.cmd test`、`pnpm.cmd lint`、`pnpm.cmd build`
+- 完成前检查 `git diff --check`，确认没有敏感配置、构建产物和临时诊断文件进入提交
+
+## 后台审计日志
+
+- 后台业务变更使用 `admin.audit.annotation.AuditOperation` 标记，通过 AOP 统一采集审计信息
+- 审计范围包括后台用户、角色、权限和菜单等业务变更，不记录登录成功、登录失败和退出登录
+- 审计表使用 `shiwu_admin_audit_log`，记录操作人、模块、动作、`target_type`、`target_id`、摘要、脱敏后的 `request_data`、结果码、请求编号和客户端 IP
+- `target_type` 表示业务对象类型，例如 `ADMIN_USER`、`ROLE`、`PERMISSION`、`MENU`；`target_id` 表示被操作对象的业务 ID，批量操作时可为空
+- 成功审计在业务事务提交后异步落库，业务异常和系统异常也记录结果码；审计写入失败只记录服务端错误，不影响主业务
+- 审计请求数据必须复用日志脱敏规则，禁止保存密码、Token、Cookie、Authorization、手机号和其他敏感信息
+- 审计查询只允许超级管理员访问，查询接口和写入接口均由后端再次校验身份
+
+## 提交前检查
+
+```powershell
+./mvnw.cmd verify
+git diff --check
+```
+
+提交前确认：包结构清晰、DTO 和实体字段有中文说明、日志已脱敏、接口鉴权完整、SQL 符合命名规范、业务失败码和 HTTP 状态边界正确，且没有修改用户本地真实凭据。

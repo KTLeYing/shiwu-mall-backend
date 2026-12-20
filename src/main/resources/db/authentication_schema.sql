@@ -89,6 +89,7 @@ CREATE TABLE `shiwu_admin_menu` (
   `id` bigint NOT NULL COMMENT '主键ID',
   `parent_id` bigint DEFAULT 0 COMMENT '父菜单ID，0：根节点',
   `name` varchar(64) DEFAULT '' COMMENT '菜单名称',
+  `module` varchar(32) DEFAULT '' COMMENT '所属业务模块编码',
   `route_name` varchar(64) DEFAULT '' COMMENT '前端路由标识',
   `route_path` varchar(256) DEFAULT '' COMMENT '前端路由路径',
   `permission_code` varchar(128) DEFAULT '' COMMENT '访问所需权限编码',
@@ -102,3 +103,29 @@ CREATE TABLE `shiwu_admin_menu` (
   UNIQUE KEY `uk_route_name` (`route_name`),
   KEY `idx_parent_id` (`parent_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='拾物商城系统-管理模块-菜单表';
+
+CREATE TABLE `shiwu_admin_audit_log` (
+  `id` bigint NOT NULL COMMENT '主键ID',
+  `operator_id` varchar(64) DEFAULT '' COMMENT '操作人ID',
+  `operator_username` varchar(32) DEFAULT '' COMMENT '操作人用户名',
+  `operator_role_codes` varchar(256) DEFAULT '' COMMENT '操作人角色编码，逗号分隔',
+  `module` varchar(32) DEFAULT '' COMMENT '业务模块',
+  `action` varchar(64) DEFAULT '' COMMENT '操作动作',
+  `target_type` varchar(64) DEFAULT '' COMMENT '操作目标类型',
+  `target_id` varchar(64) DEFAULT '' COMMENT '操作目标ID，批量操作时可为空',
+  `operation_summary` varchar(256) DEFAULT '' COMMENT '操作摘要',
+  `request_data` varchar(4096) DEFAULT '' COMMENT '脱敏后的请求数据',
+  `result_code` int DEFAULT 0 COMMENT '业务结果码，0：成功，-1：系统异常',
+  `result_message` varchar(256) DEFAULT '' COMMENT '操作结果说明',
+  `request_id` varchar(64) DEFAULT '' COMMENT '请求编号',
+  `uri` varchar(256) DEFAULT '' COMMENT '请求路径',
+  `client_ip` varchar(64) DEFAULT '' COMMENT '客户端IP',
+  `create_time` timestamp DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `update_time` timestamp DEFAULT CURRENT_TIMESTAMP COMMENT '更新时间',
+  `create_by` varchar(64) DEFAULT '' COMMENT '创建人',
+  `update_by` varchar(64) DEFAULT '' COMMENT '更新人',
+  PRIMARY KEY (`id`),
+  KEY `idx_operator_id` (`operator_id`),
+  KEY `idx_target_type_target_id` (`target_type`, `target_id`),
+  KEY `idx_create_time` (`create_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='拾物商城系统-管理模块-后台操作审计日志表';
