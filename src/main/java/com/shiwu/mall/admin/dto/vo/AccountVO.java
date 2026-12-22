@@ -1,5 +1,8 @@
 package com.shiwu.mall.admin.dto.vo;
 
+import java.time.LocalDateTime;
+import com.fasterxml.jackson.annotation.JsonFormat;
+
 import java.util.List;
 
 import lombok.Data;
@@ -34,4 +37,16 @@ public class AccountVO {
      * 管理员当前启用角色的编码列表
      */
     private List<String> roleCodes;
+
+    /**
+     * 创建时间
+     */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime createTime;
+
+    /**
+     * 最后更新时间
+     */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime updateTime;
 }

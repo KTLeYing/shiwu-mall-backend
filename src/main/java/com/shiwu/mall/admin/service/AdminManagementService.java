@@ -72,6 +72,8 @@ public class AdminManagementService {
                     accountVO.setUsername(row.getUsername());
                     accountVO.setDisplayName(row.getDisplayName());
                     accountVO.setStatus(row.getStatus());
+                    accountVO.setCreateTime(row.getCreateTime());
+                    accountVO.setUpdateTime(row.getUpdateTime());
                     accountVO.setRoleCodes(adminPermissionService.roles(accountId));
                     return accountVO;
                 }).toList());

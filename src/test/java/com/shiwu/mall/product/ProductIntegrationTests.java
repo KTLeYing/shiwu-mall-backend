@@ -249,6 +249,8 @@ class ProductIntegrationTests {
                 .put("imageIds", new org.json.JSONArray().put(image.getString("id")));
         String productId = success(post("/api/admin/product/save", save.toString(), token)).getString("data");
         JSONObject detail = success(get(guest, "/api/h5/product/detail/" + productId)).getJSONObject("data");
+        assertThat(detail.getString("createTime")).matches("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}");
+        assertThat(detail.getString("updateTime")).matches("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}");
         assertThat(detail.getInt("price")).isEqualTo(1299);
         String imageUrl = detail.getJSONArray("images").getJSONObject(0).getString("url");
         assertThat(get(guest, imageUrl).headers().firstValue("Content-Type").orElse("")).startsWith("image/png");

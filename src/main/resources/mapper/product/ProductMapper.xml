@@ -4,6 +4,7 @@
     <sql id="productColumns">
         p.id, p.category_id AS categoryId, c.name AS categoryName, p.name, p.subtitle, p.description,
         p.status, p.recommended, p.sort_order AS sortOrder, p.version,
+        p.create_time AS createTime, p.update_time AS updateTime,
         s.id AS skuId, s.price, s.stock, g.image_id AS coverId
     </sql>
 
@@ -35,7 +36,8 @@
     </sql>
 
     <select id="categories" resultType="com.shiwu.mall.product.dto.vo.CategoryVO">
-        SELECT id, parent_id AS parentId, name, status, sort_order AS sortOrder, version
+        SELECT id, parent_id AS parentId, name, status, sort_order AS sortOrder, version,
+        create_time AS createTime, update_time AS updateTime
         FROM shiwu_product_category ORDER BY sort_order, id
     </select>
 
@@ -163,7 +165,8 @@
     </insert>
 
     <select id="banners" resultType="com.shiwu.mall.product.dto.vo.BannerVO">
-        SELECT id,title,image_id AS imageId,product_id AS productId,status,sort_order AS sortOrder,version
+        SELECT id,title,image_id AS imageId,product_id AS productId,status,sort_order AS sortOrder,version,
+        create_time AS createTime, update_time AS updateTime
         FROM shiwu_product_banner ORDER BY sort_order,id
     </select>
 

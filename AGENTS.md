@@ -134,6 +134,8 @@ public class MenuVO {
 - 时间字段默认 `CURRENT_TIMESTAMP`，不设置数据库自动更新时间，更新时由业务显式维护审计字段
 - 主键不使用数据库自增，业务代码使用 `IdGenerator.nextId()` 生成 Long 雪花 ID
 - 对外返回的 Long ID 使用字符串，避免 JavaScript 精度丢失；初始化字典数据可以保留固定 ID
+- 后台业务列表统一返回数据库 UTC 时间 `createTime`、`updateTime`，使用 `yyyy-MM-dd HH:mm:ss` 格式，前端统一转换为北京时间后展示“创建时间”“更新时间”，历史空值显示“—”
+- 编辑记录保留创建时间，更新时间由实际写操作维护，不在查询接口中用当前时间补齐或伪造历史时间
 - 字符字段长度按业务容量选择 2 的幂，优先使用 `VARCHAR(16)`、`VARCHAR(32)`、`VARCHAR(64)`、`VARCHAR(128)`、`VARCHAR(256)`
 - 不将密码的 BCrypt 72 字节边界、手机号长度等业务规则机械改成 2 的幂
 - 整数使用 `BIGINT`、`INT`、`TINYINT` 等类型，不添加 MySQL 整数显示宽度

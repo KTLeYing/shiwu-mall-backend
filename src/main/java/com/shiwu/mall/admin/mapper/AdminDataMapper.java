@@ -48,9 +48,10 @@ public interface AdminDataMapper {
     /**
      * 分页查询管理员账号
      */
-    @Select("SELECT id,username,display_name,status FROM shiwu_admin_user ORDER BY id LIMIT #{limit} OFFSET #{offset}")
+    @Select("SELECT id,username,display_name,status,create_time,update_time FROM shiwu_admin_user ORDER BY id LIMIT #{limit} OFFSET #{offset}")
     @Results({ @Result(property = "id", column = "id"), @Result(property = "username", column = "username"),
-            @Result(property = "displayName", column = "display_name"), @Result(property = "status", column = "status") })
+            @Result(property = "displayName", column = "display_name"), @Result(property = "status", column = "status"),
+            @Result(property = "createTime", column = "create_time"), @Result(property = "updateTime", column = "update_time") })
     List<AdminAccountRow> selectAdminPage(@Param("limit") int limit, @Param("offset") long offset);
 
     /**
@@ -153,10 +154,11 @@ public interface AdminDataMapper {
     /**
      * 查询角色列表
      */
-    @Select("SELECT id,code,name,status,sort_order,built_in FROM shiwu_admin_role ORDER BY sort_order,id")
+    @Select("SELECT id,code,name,status,sort_order,built_in,create_time,update_time FROM shiwu_admin_role ORDER BY sort_order,id")
     @Results({ @Result(property = "id", column = "id"), @Result(property = "code", column = "code"),
             @Result(property = "name", column = "name"), @Result(property = "status", column = "status"),
-            @Result(property = "sortOrder", column = "sort_order"), @Result(property = "builtIn", column = "built_in") })
+            @Result(property = "sortOrder", column = "sort_order"), @Result(property = "builtIn", column = "built_in"),
+            @Result(property = "createTime", column = "create_time"), @Result(property = "updateTime", column = "update_time") })
     List<AdminRoleRow> selectRoles();
 
     /**
@@ -187,21 +189,23 @@ public interface AdminDataMapper {
     /**
      * 查询权限列表
      */
-    @Select("SELECT id,code,name,module,description FROM shiwu_admin_permission ORDER BY module,code")
+    @Select("SELECT id,code,name,module,description,create_time,update_time FROM shiwu_admin_permission ORDER BY module,code")
     @Results({ @Result(property = "id", column = "id"), @Result(property = "code", column = "code"),
             @Result(property = "name", column = "name"), @Result(property = "module", column = "module"),
-            @Result(property = "description", column = "description") })
+            @Result(property = "description", column = "description"),
+            @Result(property = "createTime", column = "create_time"), @Result(property = "updateTime", column = "update_time") })
     List<AdminPermissionRow> selectPermissions();
 
     /**
      * 查询后台菜单列表
      */
-    @Select("SELECT id,parent_id,name,module,route_name,route_path,permission_code,sort_order,status "
+    @Select("SELECT id,parent_id,name,module,route_name,route_path,permission_code,sort_order,status,create_time,update_time "
             + "FROM shiwu_admin_menu ORDER BY parent_id,sort_order,id")
     @Results({ @Result(property = "id", column = "id"), @Result(property = "parentId", column = "parent_id"),
             @Result(property = "name", column = "name"), @Result(property = "module", column = "module"), @Result(property = "routeName", column = "route_name"),
             @Result(property = "routePath", column = "route_path"), @Result(property = "permissionCode", column = "permission_code"),
-            @Result(property = "sortOrder", column = "sort_order"), @Result(property = "status", column = "status") })
+            @Result(property = "sortOrder", column = "sort_order"), @Result(property = "status", column = "status"),
+            @Result(property = "createTime", column = "create_time"), @Result(property = "updateTime", column = "update_time") })
     List<AdminMenuRow> selectAdminMenus();
 
     /**
@@ -351,7 +355,7 @@ public interface AdminDataMapper {
     /**
      * 分页查询审计日志
      */
-    @Select("<script>SELECT id AS id,operator_id AS operatorId,operator_username AS operatorUsername,operator_role_codes AS operatorRoleCodes,module,action,target_type AS targetType,target_id AS targetId,operation_summary AS operationSummary,request_data AS requestData,result_code AS resultCode,result_message AS resultMessage,request_id AS requestId,uri AS uri,client_ip AS clientIp,DATE_FORMAT(create_time,'%Y-%m-%d %H:%i:%s') AS createTime FROM shiwu_admin_audit_log WHERE 1=1 "
+    @Select("<script>SELECT id AS id,operator_id AS operatorId,operator_username AS operatorUsername,operator_role_codes AS operatorRoleCodes,module,action,target_type AS targetType,target_id AS targetId,operation_summary AS operationSummary,request_data AS requestData,result_code AS resultCode,result_message AS resultMessage,request_id AS requestId,uri AS uri,client_ip AS clientIp,create_time AS createTime,update_time AS updateTime FROM shiwu_admin_audit_log WHERE 1=1 "
             + "<if test=\"module != null and module != ''\">AND module=#{module}</if>"
              + "<if test=\"actions != null and actions.size() > 0\">AND action IN <foreach collection='actions' item='item' open='(' separator=',' close=')'>#{item}</foreach></if>"
             + "<if test=\"operatorUsername != null and operatorUsername != ''\">AND operator_username LIKE CONCAT('%',#{operatorUsername},'%')</if>"

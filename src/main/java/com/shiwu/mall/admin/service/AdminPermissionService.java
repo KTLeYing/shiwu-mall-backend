@@ -162,6 +162,8 @@ public class AdminPermissionService {
             roleVO.setName(row.getName());
             roleVO.setStatus(row.getStatus());
             roleVO.setSortOrder(row.getSortOrder());
+            roleVO.setCreateTime(row.getCreateTime());
+            roleVO.setUpdateTime(row.getUpdateTime());
             roleVO.setPermissionCodes(adminDataMapper.selectRolePermissionCodes(roleId));
             return roleVO;
         }).toList();
@@ -204,6 +206,8 @@ public class AdminPermissionService {
                     permissionVO.setName(row.getName());
                     permissionVO.setModule(row.getModule());
                     permissionVO.setDescription(row.getDescription());
+                    permissionVO.setCreateTime(row.getCreateTime());
+                    permissionVO.setUpdateTime(row.getUpdateTime());
                     return permissionVO;
                 }).toList();
     }
@@ -242,6 +246,8 @@ public class AdminPermissionService {
                     adminMenuVO.setPermissionCode(row.getPermissionCode());
                     adminMenuVO.setSortOrder(row.getSortOrder());
                     adminMenuVO.setStatus(row.getStatus());
+                    adminMenuVO.setCreateTime(row.getCreateTime());
+                    adminMenuVO.setUpdateTime(row.getUpdateTime());
                     return adminMenuVO;
                 }).toList();
     }
