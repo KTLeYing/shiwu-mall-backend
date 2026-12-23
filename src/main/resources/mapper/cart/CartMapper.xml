@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shiwu.mall.cart.mapper.CartMapper">
+    <sql id="columns">id, product_id, sku_id, quantity, selected, version</sql>
+    <select id="list" resultType="com.shiwu.mall.cart.dto.vo.CartItemVO">
+        SELECT <include refid="columns"/> FROM shiwu_cart_item WHERE member_id = #{memberId} ORDER BY create_time DESC, id DESC LIMIT 100
+    </select>
+    <select id="productId" resultType="string">SELECT product_id FROM shiwu_product_sku WHERE id = #{skuId}</select>
+    <select id="bySku" resultType="com.shiwu.mall.cart.dto.vo.CartItemVO">
+        SELECT <include refid="columns"/> FROM shiwu_cart_item WHERE member_id = #{memberId} AND sku_id = #{skuId}
+    </select>
+    <insert id="insert">
+        INSERT INTO shiwu_cart_item (id, member_id, product_id, sku_id, quantity, selected, version, create_by, update_by)
+        VALUES (#{id}, #{memberId}, #{productId}, #{skuId}, #{quantity}, 1, 0, #{memberId}, #{memberId})
+    </insert>
+    <update id="update">
+        UPDATE shiwu_cart_item SET quantity = #{quantity}, version = version + 1, update_time = CURRENT_TIMESTAMP, update_by = #{memberId}
+        WHERE member_id = #{memberId} AND id = #{id} AND version = #{version}
+    </update>
+    <update id="select">
+        UPDATE shiwu_cart_item SET selected = #{selected}, version = version + 1, update_time = CURRENT_TIMESTAMP, update_by = #{memberId}
+        WHERE member_id = #{memberId} AND id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </update>
+    <delete id="remove">
+        DELETE FROM shiwu_cart_item WHERE member_id = #{memberId} AND id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </delete>
+</mapper>

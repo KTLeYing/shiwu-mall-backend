@@ -22,7 +22,11 @@ public enum AdminAuditTargetEnum {
 
     PRODUCT_CATEGORY("PRODUCT_CATEGORY", "商品分类"),
 
-    PRODUCT_BANNER("PRODUCT_BANNER", "首页轮播图");
+    PRODUCT_BANNER("PRODUCT_BANNER", "首页轮播图"),
+
+    ORDER("ORDER", "订单"),
+
+    INVENTORY("INVENTORY", "商品库存");
 
     private final String code;
 

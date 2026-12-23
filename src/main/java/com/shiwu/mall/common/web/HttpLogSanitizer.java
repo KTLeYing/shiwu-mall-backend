@@ -21,7 +21,7 @@ public class HttpLogSanitizer {
 
     private static final List<String> SENSITIVE_KEYS = List.of(
             "password", "passwd", "pwd", "token", "secret", "authorization", "cookie", "credential",
-            "session", "phone", "mobile", "email", "address", "idcard", "cardnumber",
+            "session", "phone", "mobile", "email", "address", "recipient", "province", "city", "district", "remark", "idcard", "cardnumber",
             "密码", "令牌", "密钥", "手机号", "身份证");
 
     private final JsonMapper jsonMapper;

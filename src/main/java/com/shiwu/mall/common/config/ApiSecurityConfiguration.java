@@ -125,6 +125,15 @@ public class ApiSecurityConfiguration {
                         prefix + "/product/detail/*", prefix + "/product/banner/list", prefix + "/product/image/*").permitAll();
                 auth.requestMatchers(prefix + "/test/hello").permitAll();
                 auth.requestMatchers(HttpMethod.GET, prefix + "/auth/me").authenticated();
+                auth.requestMatchers(HttpMethod.GET, prefix + "/cart/list", prefix + "/member/address/list").authenticated();
+                auth.requestMatchers(HttpMethod.GET, prefix + "/order/page", prefix + "/order/options", prefix + "/order/detail/*",
+                        prefix + "/order/image/*").authenticated();
+                auth.requestMatchers(HttpMethod.POST, prefix + "/order/preview", prefix + "/order/create", prefix + "/order/cancel").authenticated();
+                auth.requestMatchers(HttpMethod.GET, prefix + "/payment/config", prefix + "/payment/result/*").authenticated();
+                auth.requestMatchers(HttpMethod.POST, prefix + "/payment/mock", prefix + "/order/receive").authenticated();
+                auth.requestMatchers(HttpMethod.POST, prefix + "/cart/add", prefix + "/cart/update", prefix + "/cart/select",
+                        prefix + "/cart/remove", prefix + "/member/address/save", prefix + "/member/address/default",
+                        prefix + "/member/address/delete").authenticated();
             } else {
                 auth.requestMatchers(HttpMethod.GET, prefix + "/auth/me", prefix + "/auth/menus").authenticated();
                 auth.requestMatchers(HttpMethod.GET, prefix + "/product/category/list")
@@ -142,6 +151,11 @@ public class ApiSecurityConfiguration {
                 auth.requestMatchers(HttpMethod.POST, prefix + "/product/banner/save", prefix + "/product/banner/delete")
                         .hasAuthority("product:home");
                 auth.requestMatchers(HttpMethod.GET, prefix + "/workbench/summary").hasAuthority("workbench:read");
+                auth.requestMatchers(HttpMethod.GET, prefix + "/order/page", prefix + "/order/detail/*", prefix + "/order/options",
+                        prefix + "/order/image/*").hasAuthority("order:read");
+                auth.requestMatchers(HttpMethod.GET, prefix + "/inventory/page", prefix + "/inventory/log").hasAuthority("inventory:read");
+                auth.requestMatchers(HttpMethod.POST, prefix + "/inventory/adjust").hasAuthority("inventory:write");
+                auth.requestMatchers(HttpMethod.POST, prefix + "/order/ship").hasAuthority("order:ship");
                 auth.requestMatchers(HttpMethod.GET, prefix + "/account/page").hasAuthority("admin:user:read");
                 auth.requestMatchers(HttpMethod.POST, prefix + "/account/change-status").hasAuthority("admin:user:status");
                 auth.requestMatchers(HttpMethod.GET, prefix + "/audit/page", prefix + "/role/list", prefix + "/permission/list",

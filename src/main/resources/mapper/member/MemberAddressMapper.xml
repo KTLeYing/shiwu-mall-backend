@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shiwu.mall.member.mapper.MemberAddressMapper">
+    <sql id="columns">id, recipient, phone, province, city, district, detail_address, is_default, version, create_time, update_time</sql>
+    <select id="list" resultType="com.shiwu.mall.member.dto.vo.AddressVO">
+        SELECT <include refid="columns"/> FROM shiwu_member_address WHERE member_id = #{memberId} ORDER BY is_default DESC, create_time ASC, id ASC LIMIT 20
+    </select>
+    <select id="owned" resultType="com.shiwu.mall.member.dto.vo.AddressVO">
+        SELECT <include refid="columns"/> FROM shiwu_member_address WHERE member_id = #{memberId} AND id = #{id}
+    </select>
+    <insert id="insert">
+        INSERT INTO shiwu_member_address (id, member_id, recipient, phone, province, city, district, detail_address, is_default, version, create_by, update_by)
+        VALUES (#{id}, #{memberId}, #{input.recipient}, #{input.phone}, #{input.province}, #{input.city}, #{input.district}, #{input.detailAddress}, #{input.isDefault}, 0, #{memberId}, #{memberId})
+    </insert>
+    <update id="update">
+        UPDATE shiwu_member_address SET recipient = #{input.recipient}, phone = #{input.phone}, province = #{input.province}, city = #{input.city}, district = #{input.district},
+            detail_address = #{input.detailAddress}, is_default = #{input.isDefault}, version = version + 1, update_time = CURRENT_TIMESTAMP, update_by = #{memberId}
+        WHERE member_id = #{memberId} AND id = #{input.id} AND version = #{input.version}
+    </update>
+    <update id="clearDefault">
+        UPDATE shiwu_member_address SET is_default = 0, version = version + 1, update_time = CURRENT_TIMESTAMP, update_by = #{memberId}
+        WHERE member_id = #{memberId} AND is_default = 1 AND id != #{excludeId}
+    </update>
+    <update id="makeDefault">
+        UPDATE shiwu_member_address SET is_default = 1, version = version + 1, update_time = CURRENT_TIMESTAMP, update_by = #{memberId}
+        WHERE member_id = #{memberId} AND id = #{id} AND version = #{version}
+    </update>
+    <delete id="delete">DELETE FROM shiwu_member_address WHERE member_id = #{memberId} AND id = #{id} AND version = #{version}</delete>
+</mapper>

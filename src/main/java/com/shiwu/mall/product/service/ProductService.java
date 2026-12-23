@@ -174,7 +174,9 @@ public class ProductService {
         } else {
             requireProduct(productId);
             changed(productMapper.updateProduct(input, operatorId));
-            changed(productMapper.updateSku(productId, input, operatorId));
+            if (productMapper.updateSku(productId, input, operatorId) != 1) {
+                throw new BusinessException(ProductErrorCode.STOCK_LIMIT);
+            }
         }
         productMapper.deleteGallery(productId);
         for (int index = 0; index < input.getImageIds().size(); index++) {
@@ -217,6 +219,9 @@ public class ProductService {
         }
         if (productMapper.bannerUsage(input.getId()) > 0) {
             throw new BusinessException(ProductErrorCode.PRODUCT_IN_USE);
+        }
+        if (productMapper.reservedStock(input.getId()) > 0) {
+            throw new BusinessException(ProductErrorCode.INVENTORY_HELD);
         }
         changed(productMapper.deleteProduct(input));
         productMapper.deleteSku(input.getId());

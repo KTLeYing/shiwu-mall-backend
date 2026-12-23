@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shiwu.mall.order.mapper.OrderMapper">
+    <sql id="columns">
+        id, order_no AS orderNo, member_id AS memberId, request_key AS requestKey, request_fingerprint AS
+        requestFingerprint, status, total_amount AS totalAmount, shipping_amount AS shippingAmount, pay_amount AS
+        payAmount, recipient, phone, address_text AS addressText, remark, expires_time AS expiresTime, paid_time AS
+        paidTime, shipped_time AS shippedTime, received_time AS receivedTime, carrier, tracking_no AS trackingNo,
+        create_time AS createTime, update_time AS updateTime
+    </sql>
+    <sql id="where">
+        <where>
+            <if test="owner != null">
+                member_id=#{owner} AND
+            </if>
+            <if test="input.memberId != null and input.memberId != ''">
+                member_id=#{input.memberId} AND
+            </if>
+            <if test="input.status != null and input.status != ''">
+                status=#{input.status} AND
+            </if>
+            <if test="input.orderNo != null and input.orderNo != ''">
+                LOCATE(#{input.orderNo}, order_no)&gt;0 AND
+            </if>
+            <if test="input.startTime != null">
+                create_time&gt;=#{input.startTime} AND
+            </if>
+            <if test="input.endTime != null">
+                create_time&lt;=#{input.endTime} AND
+            </if>
+            1=1
+        </where>
+    </sql>
+    <select id="byRequest" resultType="com.shiwu.mall.order.dto.vo.OrderVO">
+        SELECT
+        <include refid="columns"/>
+        FROM shiwu_order_info WHERE member_id=#{memberId} AND request_key=#{requestKey}
+    </select>
+    <select id="detail" resultType="com.shiwu.mall.order.dto.vo.OrderVO">
+        SELECT
+        <include refid="columns"/>
+        FROM shiwu_order_info WHERE id=#{id}
+        <if test="lock">
+            FOR UPDATE
+        </if>
+    </select>
+    <select id="page" resultType="com.shiwu.mall.order.dto.vo.OrderVO">
+        SELECT
+        <include refid="columns"/>
+        FROM shiwu_order_info
+        <include refid="where"/>
+        ORDER BY create_time DESC, id DESC LIMIT #{input.pageSize} OFFSET #{offset}
+    </select>
+    <select id="count" resultType="long">
+        SELECT COUNT(*) FROM shiwu_order_info
+        <include refid="where"/>
+    </select>
+    <insert id="insert">
+        INSERT INTO shiwu_order_info (id, order_no, member_id, request_key, request_fingerprint, status, total_amount,
+        shipping_amount, pay_amount, recipient, phone, address_text, remark, expires_time, create_by, update_by) VALUES
+        (#{order.id}, #{order.orderNo}, #{order.memberId}, #{order.requestKey}, #{order.requestFingerprint},
+        #{order.status}, #{order.totalAmount}, #{order.shippingAmount}, #{order.payAmount}, #{order.recipient},
+        #{order.phone}, #{order.addressText}, #{order.remark}, #{order.expiresTime}, #{operator}, #{operator})
+    </insert>
+    <insert id="insertItem">
+        INSERT INTO shiwu_order_item (id, order_id, product_id, sku_id, name, image_id, price, quantity, amount,
+        create_by, update_by) VALUES (#{item.id}, #{orderId}, #{item.productId}, #{item.skuId}, #{item.name},
+        #{item.imageId}, #{item.price}, #{item.quantity}, #{item.amount}, #{operator}, #{operator})
+    </insert>
+    <select id="items" resultType="com.shiwu.mall.order.dto.vo.OrderItemVO">
+        SELECT id, product_id AS productId, sku_id AS skuId, name, image_id AS imageId, price, quantity, amount FROM
+        shiwu_order_item WHERE order_id=#{orderId} ORDER BY id
+    </select>
+    <select id="operations" resultType="com.shiwu.mall.order.dto.vo.OrderOperationVO">
+        SELECT id, action, description, operator_id AS operatorId, create_time AS createTime FROM shiwu_order_operation
+        WHERE order_id=#{orderId} ORDER BY create_time, id
+    </select>
+    <select id="itemOrderId" resultType="string">
+        SELECT order_id FROM shiwu_order_item WHERE id=#{itemId}
+    </select>
+    <update id="changeStatus">
+        UPDATE shiwu_order_info SET status=#{status}, update_time=CURRENT_TIMESTAMP, update_by=#{operator} WHERE
+        id=#{id} AND status=#{expected}
+    </update>
+    <insert id="insertOperation">
+        INSERT INTO shiwu_order_operation (id, order_id, action, description, operator_id, create_by, update_by) VALUES
+        (#{id}, #{orderId}, #{action}, #{description}, #{operator}, #{operator}, #{operator})
+    </insert>
+    <update id="markPaid">
+        UPDATE shiwu_order_info SET paid_time=#{time}, update_time=#{time}, update_by=#{operator} WHERE id=#{id}
+    </update>
+    <update id="markShipped">
+        UPDATE shiwu_order_info SET carrier=#{carrier}, tracking_no=#{trackingNo}, shipped_time=#{time},
+            update_time=#{time}, update_by=#{operator} WHERE id=#{id}
+    </update>
+    <update id="markReceived">
+        UPDATE shiwu_order_info SET received_time=#{time}, update_time=#{time}, update_by=#{operator} WHERE id=#{id}
+    </update>
+    <select id="expiredIds" resultType="string">
+        SELECT id FROM shiwu_order_info WHERE status='PENDING_PAYMENT' AND expires_time&lt;=#{now}
+        ORDER BY expires_time, id LIMIT 100
+    </select>
+</mapper>

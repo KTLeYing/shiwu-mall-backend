@@ -107,6 +107,11 @@ public interface ProductMapper {
     int deleteSku(@Param("id") String id);
 
     /**
+     * 查询商品仍持有的预占库存，不依赖交易表
+     */
+    long reservedStock(@Param("id") String id);
+
+    /**
      * 查询图片标识是否全部存在
      */
     long countImages(@Param("ids") List<String> ids);

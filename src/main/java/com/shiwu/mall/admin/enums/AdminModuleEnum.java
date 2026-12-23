@@ -16,7 +16,13 @@ public enum AdminModuleEnum {
 
     PRODUCT("PRODUCT", "商品管理"),
 
-    OPERATIONS("OPERATIONS", "运营管理");
+    OPERATIONS("OPERATIONS", "运营管理"),
+
+    ORDER("ORDER", "订单管理"),
+
+    INVENTORY("INVENTORY", "库存管理"),
+
+    PAYMENT("PAYMENT", "支付管理");
 
     private final String code;
 

@@ -1,0 +1,6 @@
+app:
+  payment:
+    mock-enabled: ${SHIWU_MOCK_PAYMENT_ENABLED:false}
+  order:
+    close-job-enabled: ${SHIWU_ORDER_CLOSE_JOB_ENABLED:false}
+    close-delay-ms: 30000

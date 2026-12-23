@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shiwu.mall.inventory.mapper.InventoryMapper">
+    <select id="productId" resultType="string">
+        SELECT product_id FROM shiwu_product_sku WHERE id=#{skuId}
+    </select>
+    <select id="lockSku" resultType="com.shiwu.mall.inventory.dto.vo.InventoryVO">
+        SELECT id AS skuId, product_id AS productId, stock, COALESCE(reserved_stock, 0) AS reservedStock FROM
+        shiwu_product_sku WHERE id=#{skuId} FOR UPDATE
+    </select>
+    <update id="reserve">
+        UPDATE shiwu_product_sku SET stock=stock-#{quantity}, reserved_stock=COALESCE(reserved_stock, 0)+#{quantity},
+        update_time=CURRENT_TIMESTAMP, update_by=#{operator} WHERE id=#{skuId} AND stock&gt;=#{quantity} AND
+        COALESCE(reserved_stock, 0)&lt;=2147483647-#{quantity}
+    </update>
+    <update id="settle">
+        UPDATE shiwu_product_sku SET reserved_stock=reserved_stock-#{quantity}
+        <if test="release">
+            , stock=stock+#{quantity}
+        </if>
+        , update_time=CURRENT_TIMESTAMP, update_by=#{operator} WHERE id=#{skuId} AND reserved_stock&gt;=#{quantity}
+        <if test="release">
+            AND stock&lt;=2147483647-#{quantity}
+        </if>
+    </update>
+    <update id="adjust">
+        UPDATE shiwu_product_sku SET stock=stock+#{quantity}, update_time=CURRENT_TIMESTAMP, update_by=#{operator} WHERE
+        id=#{skuId} AND CAST(stock AS DECIMAL(20, 0))+#{quantity}&gt;=0 AND CAST(stock AS DECIMAL(20,
+        0))+#{quantity}+COALESCE(reserved_stock, 0)&lt;=2147483647
+    </update>
+    <insert id="insertReservation">
+        INSERT INTO shiwu_inventory_reservation (id, order_id, product_id, sku_id, quantity, status, create_by,
+        update_by) VALUES (#{id}, #{orderId}, #{item.productId}, #{item.skuId}, #{item.quantity}, 'HOLD', #{operator},
+        #{operator})
+    </insert>
+    <select id="reservations" resultType="com.shiwu.mall.inventory.entity.InventoryReservation">
+        SELECT id, order_id AS orderId, product_id AS productId, sku_id AS skuId, quantity, status FROM
+        shiwu_inventory_reservation WHERE order_id=#{orderId} ORDER BY sku_id FOR UPDATE
+    </select>
+    <select id="reservationSnapshot" resultType="com.shiwu.mall.inventory.entity.InventoryReservation">
+        SELECT id, order_id AS orderId, product_id AS productId, sku_id AS skuId, quantity, status
+        FROM shiwu_inventory_reservation WHERE order_id=#{orderId} ORDER BY sku_id
+    </select>
+    <update id="reservationStatus">
+        UPDATE shiwu_inventory_reservation SET status=#{status}, update_time=CURRENT_TIMESTAMP, update_by=#{operator}
+        WHERE id=#{id} AND status='HOLD'
+    </update>
+    <insert id="insertLog">
+        INSERT INTO shiwu_inventory_log (id, sku_id, order_id, action, quantity, stock, reserved_stock, reason,
+        operator_id, create_by, update_by) SELECT #{id}, id, #{orderId}, #{action}, #{quantity}, stock,
+        COALESCE(reserved_stock, 0), #{reason}, #{operator}, #{operator}, #{operator} FROM shiwu_product_sku WHERE
+        id=#{skuId}
+    </insert>
+    <sql id="where">
+        <where>
+            <if test="input.keyword != null and input.keyword != ''">
+                LOCATE(#{input.keyword}, p.name)&gt;0 AND
+            </if>
+            <if test="input.skuId != null and input.skuId != ''">
+                s.id=#{input.skuId} AND
+            </if>
+            1=1
+        </where>
+    </sql>
+    <select id="page" resultType="com.shiwu.mall.inventory.dto.vo.InventoryVO">
+        SELECT s.id AS skuId, s.product_id AS productId, p.name, s.stock, COALESCE(s.reserved_stock, 0) AS
+        reservedStock, s.create_time AS createTime, s.update_time AS updateTime FROM shiwu_product_sku s JOIN
+        shiwu_product_item p ON p.id=s.product_id
+        <include refid="where"/>
+        ORDER BY s.id DESC LIMIT #{input.pageSize} OFFSET #{offset}
+    </select>
+    <select id="count" resultType="long">
+        SELECT COUNT(*) FROM shiwu_product_sku s JOIN shiwu_product_item p ON p.id=s.product_id
+        <include refid="where"/>
+    </select>
+    <sql id="logWhere">
+        <where>
+            <if test="input.skuId != null and input.skuId != ''">
+                sku_id=#{input.skuId}
+            </if>
+        </where>
+    </sql>
+    <select id="logs" resultType="com.shiwu.mall.inventory.dto.vo.InventoryLogVO">
+        SELECT id, sku_id AS skuId, order_id AS orderId, action, quantity, stock, reserved_stock AS reservedStock,
+        reason, operator_id AS operatorId, create_time AS createTime, update_time AS updateTime FROM shiwu_inventory_log
+        <include refid="logWhere"/>
+        ORDER BY create_time DESC, id DESC LIMIT #{input.pageSize} OFFSET #{offset}
+    </select>
+    <select id="logCount" resultType="long">
+        SELECT COUNT(*) FROM shiwu_inventory_log
+        <include refid="logWhere"/>
+    </select>
+    <select id="snapshot" resultType="com.shiwu.mall.product.dto.vo.ProductVO">
+        SELECT p.id, p.category_id AS categoryId, p.name, p.status, s.id AS skuId, s.price, s.stock, g.image_id AS
+        coverId FROM shiwu_product_item p JOIN shiwu_product_sku s ON s.product_id=p.id LEFT JOIN shiwu_product_gallery
+        g ON g.product_id=p.id AND g.sort_order=0 WHERE s.id=#{skuId} FOR UPDATE
+    </select>
+</mapper>

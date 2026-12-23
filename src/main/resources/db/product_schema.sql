@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS `shiwu_product_sku` (
   `name` varchar(64) DEFAULT '默认规格' COMMENT '规格名称',
   `price` int DEFAULT 0 COMMENT '售价，单位分',
   `stock` int DEFAULT 0 COMMENT '可用库存',
+  `reserved_stock` int DEFAULT 0 COMMENT '预占库存',
   `create_time` timestamp DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `update_time` timestamp DEFAULT CURRENT_TIMESTAMP COMMENT '更新时间',
   `create_by` varchar(64) DEFAULT '' COMMENT '创建人',

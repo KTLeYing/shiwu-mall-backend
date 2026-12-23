@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shiwu.mall.payment.mapper.PaymentMapper">
+    <sql id="columns">
+        id, order_id AS orderId, status, amount, create_time AS createTime, update_time AS updateTime
+    </sql>
+    <select id="latest" resultType="com.shiwu.mall.payment.dto.vo.PaymentVO">
+        SELECT <include refid="columns"/> FROM shiwu_payment_record
+        WHERE order_id=#{orderId} ORDER BY create_time DESC, id DESC LIMIT 1 FOR UPDATE
+    </select>
+    <select id="success" resultType="com.shiwu.mall.payment.dto.vo.PaymentVO">
+        SELECT <include refid="columns"/> FROM shiwu_payment_record
+        WHERE success_order_id=#{orderId} FOR UPDATE
+    </select>
+    <insert id="insert">
+        INSERT INTO shiwu_payment_record (id, order_id, member_id, amount, status, success_order_id,
+            create_time, update_time, create_by, update_by)
+        VALUES (#{payment.id}, #{payment.orderId}, #{memberId}, #{payment.amount}, #{payment.status},
+            CASE WHEN #{payment.status}='SUCCESS' THEN #{payment.orderId} ELSE NULL END,
+            #{payment.createTime}, #{payment.updateTime}, #{memberId}, #{memberId})
+    </insert>
+</mapper>
