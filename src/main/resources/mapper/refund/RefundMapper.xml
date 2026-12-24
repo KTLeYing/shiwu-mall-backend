@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shiwu.mall.refund.mapper.RefundMapper">
+    <sql id="columns">
+        id, order_id AS orderId, order_no AS orderNo, member_id AS memberId, amount, status, version, reason,
+        review_reason AS reviewReason, review_time AS reviewTime, create_time AS createTime, update_time AS updateTime
+    </sql>
+    <select id="orderId" resultType="string">
+        SELECT order_id FROM shiwu_refund_info WHERE id=#{id}
+    </select>
+    <select id="byOrder" resultType="com.shiwu.mall.refund.dto.vo.RefundVO">
+        SELECT <include refid="columns"/> FROM shiwu_refund_info WHERE order_id=#{orderId}
+        <if test="locked">FOR UPDATE</if>
+    </select>
+    <insert id="insert">
+        INSERT INTO shiwu_refund_info (id,order_id,order_no,member_id,amount,status,version,reason,create_by,update_by)
+        VALUES (#{item.id},#{item.orderId},#{item.orderNo},#{item.memberId},#{item.amount},'PENDING',0,#{item.reason},#{operator},#{operator})
+    </insert>
+    <update id="reapply">
+        UPDATE shiwu_refund_info SET status='PENDING',version=version+1,reason=#{reason},review_reason='',review_time=NULL,
+        update_time=CURRENT_TIMESTAMP,update_by=#{operator} WHERE id=#{id} AND status='REJECTED' AND version&lt;2147483647
+    </update>
+    <update id="review">
+        UPDATE shiwu_refund_info SET status=#{status},review_reason=#{reason},review_time=CURRENT_TIMESTAMP,
+        update_time=CURRENT_TIMESTAMP,update_by=#{operator} WHERE id=#{id} AND status='PENDING' AND version=#{version}
+    </update>
+    <insert id="operation">
+        INSERT INTO shiwu_refund_operation (id,refund_id,action,description,operator_id,create_by,update_by)
+        VALUES (#{id},#{refundId},#{action},#{description},#{operator},#{operator},#{operator})
+    </insert>
+    <select id="operations" resultType="com.shiwu.mall.refund.dto.vo.RefundOperationVO">
+        SELECT id,action,description,operator_id AS operatorId,create_time AS createTime FROM shiwu_refund_operation
+        WHERE refund_id=#{id} ORDER BY create_time,id
+    </select>
+    <sql id="where">
+        <where>
+            <if test="input.orderNo != null and input.orderNo != ''">LOCATE(#{input.orderNo},order_no)&gt;0</if>
+            <if test="input.status != null and input.status != ''">AND status=#{input.status}</if>
+        </where>
+    </sql>
+    <select id="page" resultType="com.shiwu.mall.refund.dto.vo.RefundVO">
+        SELECT <include refid="columns"/> FROM shiwu_refund_info <include refid="where"/>
+        ORDER BY create_time DESC,id DESC LIMIT #{input.pageSize} OFFSET #{offset}
+    </select>
+    <select id="count" resultType="long">
+        SELECT COUNT(*) FROM shiwu_refund_info <include refid="where"/>
+    </select>
+</mapper>

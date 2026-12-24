@@ -39,4 +39,14 @@ public class OrderPreviewVO {
      */
     private Long payAmount;
 
+    /**
+     * 优惠金额快照，整数分，无券为零
+     */
+    private Long discountAmount = 0L;
+
+    /**
+     * 优惠券名称快照，无券为空字符串
+     */
+    private String couponName = "";
+
 }

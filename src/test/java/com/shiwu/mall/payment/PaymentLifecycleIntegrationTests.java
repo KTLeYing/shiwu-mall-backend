@@ -41,7 +41,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @SpringBootTest(properties = {
         "app.payment.mock-enabled=true",
         "app.order.close-job-enabled=false",
-        "spring.sql.init.schema-locations=classpath:db/authentication_schema.sql,classpath:db/product_schema.sql,classpath:db/cart_address_schema.sql,classpath:db/trade_schema.sql,classpath:db/payment_schema.sql",
+        "spring.sql.init.schema-locations=classpath:db/authentication_schema.sql,classpath:db/product_schema.sql,classpath:db/cart_address_schema.sql,classpath:db/trade_schema.sql,classpath:db/payment_schema.sql,classpath:db/refund_schema.sql",
         "spring.sql.init.data-locations=classpath:db/authentication_init.sql,classpath:db/product_init.sql"
 })
 class PaymentLifecycleIntegrationTests {

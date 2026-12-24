@@ -22,6 +22,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.util.StringUtils;
 
 /**
@@ -207,9 +208,10 @@ public class ProductService {
     }
 
     /**
-     * 仅删除已下架且没有轮播引用的商品
+     * 仅删除已下架且没有轮播或待售后订单引用的商品，商品锁协调支付与退款
+     * 使用读已提交保证检查不受此前快照影响，查询订单时不加锁以保持订单先于商品的锁序
      */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     @AuditOperation(module = AdminModuleEnum.PRODUCT, action = AdminAuditActionEnum.DELETE,
             targetType = AdminAuditTargetEnum.PRODUCT, targetIdField = "id", summary = "删除商品")
     public void delete(ResourceDeleteRequest input, String operatorId) {
@@ -222,6 +224,9 @@ public class ProductService {
         }
         if (productMapper.reservedStock(input.getId()) > 0) {
             throw new BusinessException(ProductErrorCode.INVENTORY_HELD);
+        }
+        if (productMapper.refundableReservations(input.getId()) > 0) {
+            throw new BusinessException(ProductErrorCode.REFUNDABLE_ORDER_EXISTS);
         }
         changed(productMapper.deleteProduct(input));
         productMapper.deleteSku(input.getId());

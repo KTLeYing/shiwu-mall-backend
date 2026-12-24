@@ -14,6 +14,16 @@ import com.shiwu.mall.inventory.entity.InventoryReservation;
 public interface InventoryMapper {
 
     /**
+     * 回补已确认库存，保护可用与预占库存总量的整数上界
+     */
+    int refundStock(@Param("skuId") String skuId, @Param("quantity") int quantity, @Param("operator") String operator);
+
+    /**
+     * 仅已确认预占可进入退款终态
+     */
+    int refundReservation(@Param("id") String id, @Param("operator") String operator);
+
+    /**
      * 在持锁后读取当前商品与价格快照
      */
     com.shiwu.mall.product.dto.vo.ProductVO snapshot(@Param("skuId") String skuId);

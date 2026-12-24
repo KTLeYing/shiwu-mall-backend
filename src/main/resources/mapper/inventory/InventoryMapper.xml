@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.shiwu.mall.inventory.mapper.InventoryMapper">
+    <update id="refundStock">
+        UPDATE shiwu_product_sku SET stock=stock+#{quantity}, update_time=CURRENT_TIMESTAMP, update_by=#{operator}
+        WHERE id=#{skuId} AND stock&gt;=0 AND COALESCE(reserved_stock,0)&gt;=0
+        AND CAST(stock AS DECIMAL(20,0))+COALESCE(reserved_stock,0)+#{quantity}&lt;=2147483647
+    </update>
+    <update id="refundReservation">
+        UPDATE shiwu_inventory_reservation SET status='REFUNDED',update_time=CURRENT_TIMESTAMP,update_by=#{operator}
+        WHERE id=#{id} AND status='CONFIRMED'
+    </update>
     <select id="productId" resultType="string">
         SELECT product_id FROM shiwu_product_sku WHERE id=#{skuId}
     </select>

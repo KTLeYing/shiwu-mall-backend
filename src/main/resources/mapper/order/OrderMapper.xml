@@ -4,7 +4,7 @@
     <sql id="columns">
         id, order_no AS orderNo, member_id AS memberId, request_key AS requestKey, request_fingerprint AS
         requestFingerprint, status, total_amount AS totalAmount, shipping_amount AS shippingAmount, pay_amount AS
-        payAmount, recipient, phone, address_text AS addressText, remark, expires_time AS expiresTime, paid_time AS
+        payAmount, COALESCE(coupon_id,'') AS couponId, COALESCE(coupon_name,'') AS couponName, COALESCE(discount_amount,0) AS discountAmount, recipient, phone, address_text AS addressText, remark, expires_time AS expiresTime, paid_time AS
         paidTime, shipped_time AS shippedTime, received_time AS receivedTime, carrier, tracking_no AS trackingNo,
         create_time AS createTime, update_time AS updateTime
     </sql>
@@ -57,9 +57,9 @@
     </select>
     <insert id="insert">
         INSERT INTO shiwu_order_info (id, order_no, member_id, request_key, request_fingerprint, status, total_amount,
-        shipping_amount, pay_amount, recipient, phone, address_text, remark, expires_time, create_by, update_by) VALUES
+        shipping_amount, pay_amount, coupon_id, coupon_name, discount_amount, recipient, phone, address_text, remark, expires_time, create_by, update_by) VALUES
         (#{order.id}, #{order.orderNo}, #{order.memberId}, #{order.requestKey}, #{order.requestFingerprint},
-        #{order.status}, #{order.totalAmount}, #{order.shippingAmount}, #{order.payAmount}, #{order.recipient},
+        #{order.status}, #{order.totalAmount}, #{order.shippingAmount}, #{order.payAmount}, #{order.couponId}, #{order.couponName}, #{order.discountAmount}, #{order.recipient},
         #{order.phone}, #{order.addressText}, #{order.remark}, #{order.expiresTime}, #{operator}, #{operator})
     </insert>
     <insert id="insertItem">

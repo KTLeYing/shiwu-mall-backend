@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shiwu.mall.coupon.mapper.CouponMapper">
+    <sql id="templateColumns">
+        id, name, threshold_amount AS thresholdAmount, discount_amount AS discountAmount, total_count AS totalCount,
+        issued_count AS issuedCount, start_time AS startTime, end_time AS endTime, status, version,
+        create_time AS createTime, update_time AS updateTime
+    </sql>
+    <sql id="filter">
+        <where>
+            <if test="input.keyword != null and input.keyword != ''">LOCATE(#{input.keyword},name)&gt;0 AND</if>
+            <if test="input.status != null">status=#{input.status} AND</if>
+            1=1
+        </where>
+    </sql>
+    <select id="page" resultType="com.shiwu.mall.coupon.dto.vo.CouponTemplateVO">
+        SELECT <include refid="templateColumns"/> FROM shiwu_coupon_template <include refid="filter"/>
+        ORDER BY create_time DESC,id DESC LIMIT #{input.pageSize} OFFSET #{offset}
+    </select>
+    <select id="count" resultType="long">SELECT COUNT(*) FROM shiwu_coupon_template <include refid="filter"/></select>
+    <select id="template" resultType="com.shiwu.mall.coupon.dto.vo.CouponTemplateVO">
+        SELECT <include refid="templateColumns"/> FROM shiwu_coupon_template WHERE id=#{id}
+        <if test="lock">FOR UPDATE</if>
+    </select>
+    <insert id="insertTemplate">
+        INSERT INTO shiwu_coupon_template (id,name,threshold_amount,discount_amount,total_count,start_time,end_time,create_by,update_by)
+        VALUES (#{id},#{input.name},#{input.thresholdAmount},#{input.discountAmount},#{input.totalCount},#{input.startTime},#{input.endTime},#{operator},#{operator})
+    </insert>
+    <update id="changeStatus">
+        UPDATE shiwu_coupon_template SET status=#{status},version=COALESCE(version,0)+1,update_time=CURRENT_TIMESTAMP,update_by=#{operator} WHERE id=#{id}
+    </update>
+    <select id="center" resultType="com.shiwu.mall.coupon.dto.vo.CouponTemplateVO">
+        SELECT t.id,t.name,t.threshold_amount AS thresholdAmount,t.discount_amount AS discountAmount,
+        t.total_count AS totalCount,t.issued_count AS issuedCount,t.start_time AS startTime,t.end_time AS endTime,
+        CASE WHEN c.id IS NULL THEN FALSE ELSE TRUE END AS claimed
+        FROM shiwu_coupon_template t LEFT JOIN shiwu_coupon_member c ON c.template_id=t.id AND c.member_id=#{memberId}
+        WHERE t.status=1 AND t.start_time&lt;=#{now} AND t.end_time&gt;#{now} ORDER BY t.create_time DESC,t.id DESC LIMIT 1000
+    </select>
+    <select id="mine" resultType="com.shiwu.mall.coupon.dto.vo.MemberCouponVO">
+        SELECT c.id,c.template_id AS templateId,c.member_id AS memberId,c.order_id AS orderId,c.status,
+        t.name,t.status AS templateStatus,t.threshold_amount AS thresholdAmount,t.discount_amount AS discountAmount,t.start_time AS startTime,t.end_time AS endTime
+        FROM shiwu_coupon_member c JOIN shiwu_coupon_template t ON t.id=c.template_id
+        WHERE c.member_id=#{memberId} ORDER BY c.create_time DESC,c.id DESC LIMIT 1000
+    </select>
+    <select id="issuedId" resultType="string">
+        SELECT id FROM shiwu_coupon_member WHERE template_id=#{templateId} AND member_id=#{memberId}
+    </select>
+    <update id="increaseIssued">
+        UPDATE shiwu_coupon_template SET issued_count=COALESCE(issued_count,0)+1,update_time=CURRENT_TIMESTAMP,update_by=#{operator}
+        WHERE id=#{id} AND COALESCE(issued_count,0)&lt;total_count
+    </update>
+    <insert id="insertMember">
+        INSERT INTO shiwu_coupon_member (id,template_id,member_id,create_by,update_by) VALUES (#{id},#{templateId},#{memberId},#{operator},#{operator})
+    </insert>
+    <select id="memberCoupon" resultType="com.shiwu.mall.coupon.dto.vo.MemberCouponVO">
+        SELECT id,template_id AS templateId,member_id AS memberId,status,order_id AS orderId FROM shiwu_coupon_member
+        WHERE id=#{id} AND member_id=#{memberId} <if test="lock">FOR UPDATE</if>
+    </select>
+    <update id="lockForOrder">
+        UPDATE shiwu_coupon_member SET status='LOCKED',order_id=#{orderId},update_time=CURRENT_TIMESTAMP,update_by=#{memberId}
+        WHERE id=#{id} AND member_id=#{memberId} AND status='AVAILABLE' AND (order_id IS NULL OR order_id=0)
+    </update>
+    <update id="finish">
+        UPDATE shiwu_coupon_member SET status=<choose><when test="used">'USED'</when><otherwise>'AVAILABLE'</otherwise></choose>,
+        order_id=<choose><when test="used">#{orderId}</when><otherwise>0</otherwise></choose>,
+        used_time=<choose><when test="used">CURRENT_TIMESTAMP</when><otherwise>NULL</otherwise></choose>,
+        update_time=CURRENT_TIMESTAMP,update_by=#{operator}
+        WHERE id=#{id} AND member_id=#{memberId} AND order_id=#{orderId} AND status='LOCKED'
+    </update>
+</mapper>

@@ -3,6 +3,7 @@ package com.shiwu.mall.payment.service;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import com.shiwu.mall.common.exception.BusinessException;
+import com.shiwu.mall.coupon.service.CouponService;
 import com.shiwu.mall.common.util.IdGenerator;
 import com.shiwu.mall.inventory.service.InventoryService;
 import com.shiwu.mall.order.dto.vo.OrderVO;
@@ -34,6 +35,7 @@ public class PaymentService {
     private final OrderService orderService;
     private final OrderMapper orderMapper;
     private final InventoryService inventoryService;
+    private final CouponService couponService;
     private final PaymentMapper paymentMapper;
     private final MockPaymentPolicy mockPaymentPolicy;
 
@@ -87,6 +89,7 @@ public class PaymentService {
         if (input.getSuccess()) {
             orderService.transition(orderVO, OrderStatusEnum.PENDING_PAYMENT, OrderStatusEnum.PENDING_SHIPMENT, memberId);
             inventoryService.confirm(orderVO.getId(), memberId);
+            couponService.finish(orderVO, true, memberId);
             orderMapper.markPaid(orderVO.getId(), now, memberId);
         }
         try {

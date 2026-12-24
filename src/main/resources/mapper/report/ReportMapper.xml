@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shiwu.mall.report.mapper.ReportMapper">
+    <select id="summary" resultType="com.shiwu.mall.report.dto.vo.DashboardVO">
+        SELECT
+            (SELECT COUNT(*) FROM shiwu_order_info) AS orderCount,
+            (SELECT COALESCE(SUM(pay_amount),0) FROM shiwu_order_info WHERE paid_time IS NOT NULL) AS paidAmount,
+            (SELECT COALESCE(SUM(amount),0) FROM shiwu_refund_info WHERE status='REFUNDED') AS refundAmount,
+            (SELECT COUNT(*) FROM shiwu_order_info o WHERE o.status='PENDING_SHIPMENT'
+                AND NOT EXISTS (SELECT 1 FROM shiwu_refund_info r WHERE r.order_id=o.id AND r.status IN ('PENDING','REFUNDED'))) AS pendingShipmentCount,
+            (SELECT COUNT(*) FROM shiwu_member_user WHERE create_time&gt;=#{todayStart} AND create_time&lt;#{todayEnd}) AS todayMemberCount,
+            (SELECT COUNT(*) FROM shiwu_member_user) AS memberCount
+    </select>
+    <select id="trend" resultType="com.shiwu.mall.report.dto.vo.DashboardTrendVO">
+        <foreach collection="days" item="day" separator=" UNION ALL ">
+            SELECT CAST(#{day.date} AS CHAR(10)) AS date,
+                (SELECT COUNT(*) FROM shiwu_order_info WHERE create_time&gt;=#{day.start} AND create_time&lt;#{day.end}) AS orderCount,
+                (SELECT COALESCE(SUM(pay_amount),0) FROM shiwu_order_info WHERE paid_time&gt;=#{day.start} AND paid_time&lt;#{day.end}) AS paidAmount
+        </foreach>
+        ORDER BY date
+    </select>
+    <select id="hotProducts" resultType="com.shiwu.mall.report.dto.vo.DashboardHotProductVO">
+        SELECT i.product_id AS productId, MAX(i.name) AS name,
+            COALESCE(SUM(i.quantity),0) AS quantity, COALESCE(SUM(i.amount),0) AS amount
+        FROM shiwu_order_item i
+        JOIN shiwu_order_info o ON o.id=i.order_id
+        WHERE o.paid_time&gt;=#{start} AND o.paid_time&lt;#{end}
+        GROUP BY i.product_id
+        ORDER BY quantity DESC, amount DESC, i.product_id ASC
+        LIMIT 10
+    </select>
+</mapper>

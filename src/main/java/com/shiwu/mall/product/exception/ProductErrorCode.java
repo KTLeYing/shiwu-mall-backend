@@ -26,7 +26,8 @@ public enum ProductErrorCode implements ErrorCode {
     PRICE_RANGE_INVALID(50012, "最高价格不能小于最低价格"),
     PRODUCT_IN_USE(50013, "商品已被轮播图引用，请先解除关联"),
     INVENTORY_HELD(50014, "商品存在待处理订单预占库存，不能删除"),
-    STOCK_LIMIT(50015, "可用与预占总库存超出允许范围，请调整库存");
+    STOCK_LIMIT(50015, "可用与预占总库存超出允许范围，请调整库存"),
+    REFUNDABLE_ORDER_EXISTS(50016, "商品存在已支付未发货订单，请保留商品以处理售后");
 
     private final int code;
 

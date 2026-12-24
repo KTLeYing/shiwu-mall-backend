@@ -20,9 +20,15 @@ public enum AdminModuleEnum {
 
     ORDER("ORDER", "订单管理"),
 
+    REFUND("REFUND", "售后退款"),
+
     INVENTORY("INVENTORY", "库存管理"),
 
-    PAYMENT("PAYMENT", "支付管理");
+    PAYMENT("PAYMENT", "支付管理"),
+
+    COUPON("COUPON", "优惠券"),
+
+    MEMBER("MEMBER", "会员管理");
 
     private final String code;
 

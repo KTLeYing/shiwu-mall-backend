@@ -14,6 +14,7 @@ public enum InventoryActionEnum {
     RESERVE("RESERVE", "下单预占"),
     CONFIRM("CONFIRM", "支付确认"),
     RELEASE("RELEASE", "取消释放"),
+    REFUND("REFUND", "退款回补"),
     ADJUST("ADJUST", "人工调整");
 
     private final String code;

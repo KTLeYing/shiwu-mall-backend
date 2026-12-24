@@ -98,6 +98,32 @@ public class InventoryService {
     }
 
     /**
+     * 订单与售后锁后回补已确认库存，终态使用 REFUNDED 并只写一次流水
+     */
+    @Transactional
+    public void refund(String orderId, String operatorId) {
+        List<InventoryReservation> snapshot = inventoryMapper.reservationSnapshot(orderId);
+        if (snapshot.isEmpty()) {
+            throw new BusinessException(InventoryErrorCode.STATE_CONFLICT);
+        }
+        if (snapshot.stream().allMatch(item -> "REFUNDED".equals(item.getStatus()))) {
+            return;
+        }
+        List<String> skuIds = snapshot.stream().map(InventoryReservation::getSkuId).toList();
+        lockProductsAndSkus(skuIds);
+        List<InventoryReservation> reservations = inventoryMapper.reservations(orderId);
+        if (reservations.size() != skuIds.size() || reservations.stream().anyMatch(item -> !skuIds.contains(item.getSkuId())
+                || !"CONFIRMED".equals(item.getStatus()) || item.getQuantity() == null || item.getQuantity() <= 0)) {
+            throw new BusinessException(InventoryErrorCode.STATE_CONFLICT);
+        }
+        for (InventoryReservation reservation : reservations) {
+            requireChanged(inventoryMapper.refundStock(reservation.getSkuId(), reservation.getQuantity(), operatorId), InventoryErrorCode.STOCK_LIMIT);
+            requireChanged(inventoryMapper.refundReservation(reservation.getId(), operatorId), InventoryErrorCode.STATE_CONFLICT);
+            requireChanged(inventoryMapper.insertLog(newId(), reservation.getSkuId(), orderId, "REFUND", reservation.getQuantity(), "退款回补", operatorId), InventoryErrorCode.STATE_CONFLICT);
+        }
+    }
+
+    /**
      * 查询库存分页
      */
     public InventoryPageVO page(InventoryQueryRequest input) {

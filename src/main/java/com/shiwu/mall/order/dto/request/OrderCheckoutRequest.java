@@ -58,4 +58,10 @@ public class OrderCheckoutRequest {
     @Size(max = 256)
     private String remark = "";
 
+    /**
+     * 可选会员优惠券标识，不传则不使用优惠券
+     */
+    @Pattern(regexp = "[1-9][0-9]{0,18}", message = "优惠券标识格式不正确")
+    private String couponId;
+
 }

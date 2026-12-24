@@ -26,7 +26,15 @@ public enum AdminAuditTargetEnum {
 
     ORDER("ORDER", "订单"),
 
-    INVENTORY("INVENTORY", "商品库存");
+    REFUND("REFUND", "售后退款"),
+
+    INVENTORY("INVENTORY", "商品库存"),
+
+    COUPON_TEMPLATE("COUPON_TEMPLATE", "优惠券模板"),
+
+    COUPON_MEMBER("COUPON_MEMBER", "会员优惠券"),
+
+    MEMBER("MEMBER", "会员");
 
     private final String code;
 

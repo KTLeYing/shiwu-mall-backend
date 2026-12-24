@@ -40,6 +40,16 @@ public class OrderVO {
     private String statusDesc;
 
     /**
+     * 独立售后状态，无售后时为空
+     */
+    private String refundStatus;
+
+    /**
+     * 独立售后状态中文说明，无售后时为空
+     */
+    private String refundStatusDesc;
+
+    /**
      * 收货人姓名快照
      */
     private String recipient;
@@ -95,6 +105,21 @@ public class OrderVO {
      * 应付金额，单位分
      */
     private Long payAmount;
+
+    /**
+     * 优惠金额快照，整数分，无券为零
+     */
+    private Long discountAmount = 0L;
+
+    /**
+     * 优惠券名称快照，无券为空字符串
+     */
+    private String couponName = "";
+
+    /**
+     * 会员优惠券标识，以字符串返回，无券为空字符串
+     */
+    private String couponId = "";
 
     /**
      * 订单待支付到期时间，UTC

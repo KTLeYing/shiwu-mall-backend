@@ -112,6 +112,11 @@ public interface ProductMapper {
     long reservedStock(@Param("id") String id);
 
     /**
+     * 商品锁后查询仍可退款的已确认预占，不反向锁定订单
+     */
+    long refundableReservations(@Param("id") String id);
+
+    /**
      * 查询图片标识是否全部存在
      */
     long countImages(@Param("ids") List<String> ids);

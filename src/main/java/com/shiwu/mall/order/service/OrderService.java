@@ -7,6 +7,8 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.*;
 import com.shiwu.mall.cart.dto.vo.CartItemVO;
+import com.shiwu.mall.coupon.service.CouponService;
+import com.shiwu.mall.coupon.dto.vo.MemberCouponVO;
 import com.shiwu.mall.cart.service.CartService;
 import com.shiwu.mall.common.exception.BusinessException;
 import com.shiwu.mall.common.util.IdGenerator;
@@ -20,6 +22,9 @@ import com.shiwu.mall.order.enums.OrderStatusEnum;
 import com.shiwu.mall.order.exception.OrderErrorCode;
 import com.shiwu.mall.order.mapper.OrderMapper;
 import com.shiwu.mall.inventory.mapper.InventoryMapper;
+import com.shiwu.mall.refund.mapper.RefundMapper;
+import com.shiwu.mall.refund.dto.vo.RefundVO;
+import com.shiwu.mall.refund.enums.RefundStatusEnum;
 import com.shiwu.mall.product.dto.vo.ProductVO;
 import com.shiwu.mall.product.entity.ProductImage;
 import com.shiwu.mall.product.service.ProductImageService;
@@ -46,6 +51,8 @@ public class OrderService {
     private final ProductImageService productImageService;
     private final InventoryService inventoryService;
     private final CartService cartService;
+    private final RefundMapper refundMapper;
+    private final CouponService couponService;
 
     /**
      * 实时试算，不预占库存
@@ -92,6 +99,12 @@ public class OrderService {
         orderVO.setTotalAmount(previewVO.getTotalAmount());
         orderVO.setShippingAmount(previewVO.getShippingAmount());
         orderVO.setPayAmount(previewVO.getPayAmount());
+        orderVO.setCouponId(input.getCouponId() == null ? "" : input.getCouponId());
+        orderVO.setCouponName(previewVO.getCouponName());
+        orderVO.setDiscountAmount(previewVO.getDiscountAmount());
+        if (input.getCouponId() != null) {
+            couponService.lockForOrder(memberId, input.getCouponId(), orderVO.getId());
+        }
         orderVO.setRecipient(addressVO.getRecipient());
         orderVO.setPhone(addressVO.getPhone());
         orderVO.setAddressText(String.join(" ", addressVO.getProvince(), addressVO.getCity(), addressVO.getDistrict(), addressVO.getDetailAddress()));
@@ -164,6 +177,7 @@ public class OrderService {
         }
         transition(orderVO, OrderStatusEnum.PENDING_PAYMENT, OrderStatusEnum.CANCELLED, memberId);
         inventoryService.release(id, memberId);
+        couponService.finish(orderVO, false, memberId);
         operation(id, "CANCEL", "会员取消订单", memberId);
         log.info("[订单处理]取消订单完成, orderId={}, memberId={}", id, memberId);
     }
@@ -263,11 +277,17 @@ public class OrderService {
         previewVO.setTotalAmount(total);
         previewVO.setShippingAmount(0L);
         previewVO.setPayAmount(total);
+        if (input.getCouponId() != null) {
+            MemberCouponVO couponVO = couponService.quote(memberId, input.getCouponId(), total, lockedProducts != null);
+            previewVO.setDiscountAmount(couponVO.getDiscountAmount());
+            previewVO.setCouponName(couponVO.getName());
+            previewVO.setPayAmount(total - couponVO.getDiscountAmount());
+        }
         return previewVO;
     }
 
     private void validate(OrderCheckoutRequest input, boolean create) {
-        if (input == null || !validId(input.getAddressId()) || input.getItems() == null || input.getItems().isEmpty()
+        if (input == null || (input.getCouponId() != null && !validId(input.getCouponId())) || !validId(input.getAddressId()) || input.getItems() == null || input.getItems().isEmpty()
                 || input.getItems().size() > 100 || (input.getRemark() != null && input.getRemark().length() > 256)
                 || (input.getAddressVersion() != null && input.getAddressVersion() < 0)
                 || (create && (input.getExpectedAmount() == null || input.getExpectedAmount() < 0
@@ -304,6 +324,10 @@ public class OrderService {
         append(canonical, input.getAddressVersion() == null ? "NULL" : input.getAddressVersion().toString());
         append(canonical, input.getExpectedAmount().toString());
         append(canonical, remark(input));
+        if (input.getCouponId() != null) {
+            append(canonical, "COUPON");
+            append(canonical, input.getCouponId());
+        }
         for (OrderItemRequest item : input.getItems().stream().sorted(Comparator.comparing(OrderItemRequest::getSkuId)).toList()) {
             append(canonical, item.getSkuId());
             append(canonical, item.getQuantity().toString());
@@ -339,6 +363,11 @@ public class OrderService {
     }
 
     private void decorate(OrderVO orderVO, boolean h5) {
+        RefundVO refundVO = refundMapper.byOrder(orderVO.getId(), false);
+        if (refundVO != null) {
+            orderVO.setRefundStatus(refundVO.getStatus());
+            orderVO.setRefundStatusDesc(RefundStatusEnum.valueOf(refundVO.getStatus()).getDesc());
+        }
         orderVO.setStatusDesc(options().stream().filter(option -> option.getCode().equals(orderVO.getStatus()))
                 .map(OrderOptionVO::getDesc).findFirst().orElse("未知状态"));
         List<OrderItemVO> items = orderMapper.items(orderVO.getId());
