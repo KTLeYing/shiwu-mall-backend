@@ -1,12 +1,15 @@
 package com.shiwu.mall.order.dto.vo;
 
-import lombok.Data;
-import java.util.List;
 import java.time.LocalDateTime;
+import java.util.List;
+
+import com.shiwu.mall.member.dto.vo.AddressVO;
+
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
+import lombok.Data;
 
 /**
  * OrderPreviewVO业务数据
@@ -22,7 +25,7 @@ public class OrderPreviewVO {
     /**
      * 自有收货地址
      */
-    private com.shiwu.mall.member.dto.vo.AddressVO address;
+    private AddressVO address;
 
     /**
      * 商品总金额，单位分

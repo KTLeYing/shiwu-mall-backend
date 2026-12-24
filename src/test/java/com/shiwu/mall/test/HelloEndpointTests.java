@@ -7,19 +7,22 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 
+import contract.fixture.ContractSecurityConfiguration;
 import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.ActiveProfiles;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * 验证 Hello 接口协议与请求编号
  */
-@org.springframework.test.context.ActiveProfiles("test")
+@ActiveProfiles("test")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@org.springframework.context.annotation.Import(contract.fixture.ContractSecurityConfiguration.class)
+@Import(ContractSecurityConfiguration.class)
 class HelloEndpointTests {
 
     @LocalServerPort

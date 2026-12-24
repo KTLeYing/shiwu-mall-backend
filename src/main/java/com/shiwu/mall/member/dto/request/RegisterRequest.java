@@ -1,5 +1,7 @@
 package com.shiwu.mall.member.dto.request;
 
+import com.shiwu.mall.common.security.CredentialRules;
+
 import jakarta.validation.constraints.*;
 import lombok.Data;
 
@@ -32,7 +34,7 @@ public class RegisterRequest {
      */
     @AssertTrue(message = "用户名须为4至32位字母、数字、点、下划线或连字符")
     public boolean isUsernameValid() {
-        return com.shiwu.mall.common.security.CredentialRules.usernameValid(username);
+        return CredentialRules.usernameValid(username);
     }
 
     /**
@@ -40,6 +42,6 @@ public class RegisterRequest {
      */
     @AssertTrue(message = "密码须为6至64个字符且UTF-8编码不超过72字节")
     public boolean isPasswordValid() {
-        return com.shiwu.mall.common.security.CredentialRules.passwordValid(password);
+        return CredentialRules.passwordValid(password);
     }
 }

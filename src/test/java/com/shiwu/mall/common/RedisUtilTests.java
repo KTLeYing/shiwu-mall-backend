@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -110,7 +111,7 @@ class RedisUtilTests {
         String key = ownedKey();
         var executor = Executors.newFixedThreadPool(6);
         try {
-            List<java.util.concurrent.Callable<Boolean>> tasks = new ArrayList<>();
+            List<Callable<Boolean>> tasks = new ArrayList<>();
             for (int index = 0; index < 24; index++) {
                 RedisUtil caller = index % 2 == 0 ? redisUtil : secondRedisUtil;
                 String value = Integer.toString(index);
@@ -138,7 +139,7 @@ class RedisUtilTests {
         assertThat(redisUtil.increment(key, 1, Duration.ofMinutes(1))).isEqualTo(1);
         var executor = Executors.newFixedThreadPool(6);
         try {
-            List<java.util.concurrent.Callable<Long>> tasks = new ArrayList<>();
+            List<Callable<Long>> tasks = new ArrayList<>();
             for (int index = 0; index < 24; index++) {
                 RedisUtil caller = index % 2 == 0 ? redisUtil : secondRedisUtil;
                 tasks.add(() -> caller.increment(key, 1, Duration.ofMinutes(5)));

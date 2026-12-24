@@ -12,6 +12,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.AppenderBase;
+import contract.fixture.ContractSecurityConfiguration;
 import contract.fixture.ExceptionContractController;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,6 +21,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.ActiveProfiles;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
@@ -27,9 +29,9 @@ import static org.awaitility.Awaitility.await;
 /**
  * 验证统一接口日志、敏感信息脱敏与响应完整性
  */
-@org.springframework.test.context.ActiveProfiles("test")
+@ActiveProfiles("test")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@Import({ExceptionContractController.class, contract.fixture.ContractSecurityConfiguration.class})
+@Import({ExceptionContractController.class, ContractSecurityConfiguration.class})
 class HttpAccessLogTests {
 
     @LocalServerPort

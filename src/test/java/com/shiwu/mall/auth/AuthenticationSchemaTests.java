@@ -4,6 +4,7 @@ import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -127,7 +128,7 @@ class AuthenticationSchemaTests {
             statement.executeUpdate("INSERT INTO shiwu_member_user(id,username) VALUES(9002,'same_user')");
             assertThatThrownBy(() -> statement.executeUpdate(
                     "INSERT INTO shiwu_member_user(id,username) VALUES(9003,'same_user')"))
-                    .isInstanceOf(java.sql.SQLException.class);
+                    .isInstanceOf(SQLException.class);
         }
     }
 

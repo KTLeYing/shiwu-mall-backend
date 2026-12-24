@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import com.shiwu.mall.admin.service.AdminAccountService;
+import com.shiwu.mall.admin.service.AdminManagementService;
 import com.shiwu.mall.admin.service.AdminPermissionService;
 import com.shiwu.mall.common.exception.BusinessException;
 import com.shiwu.mall.common.security.SessionPrincipal;
@@ -21,15 +22,20 @@ import com.shiwu.mall.common.util.IdGenerator;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.AppenderBase;
+import contract.fixture.ContractSecurityConfiguration;
+import contract.fixture.ExceptionContractController;
 import org.json.JSONObject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.session.data.redis.RedisIndexedSessionRepository;
 import org.springframework.test.context.ActiveProfiles;
@@ -42,8 +48,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 @ActiveProfiles("test")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@org.springframework.context.annotation.Import({contract.fixture.ExceptionContractController.class,
-        contract.fixture.ContractSecurityConfiguration.class})
+@Import({ExceptionContractController.class,
+        ContractSecurityConfiguration.class})
 class SecurityReviewRegressionTests {
 
     @LocalServerPort
@@ -59,7 +65,7 @@ class SecurityReviewRegressionTests {
     private AdminAccountService adminAccountService;
 
     @Autowired
-    private com.shiwu.mall.admin.service.AdminManagementService adminManagementService;
+    private AdminManagementService adminManagementService;
 
     @Autowired
     @Qualifier("adminSessionRepository")
@@ -284,8 +290,8 @@ class SecurityReviewRegressionTests {
     /**
      * API 拒绝前导零、零和超出 Long 范围的 ID 并保持账号启用
      */
-    @org.junit.jupiter.params.ParameterizedTest
-    @org.junit.jupiter.params.provider.ValueSource(strings = {"081002", "0", "9223372036854775808", "9999999999999999999"})
+    @ParameterizedTest
+    @ValueSource(strings = {"081002", "0", "9223372036854775808", "9999999999999999999"})
     void invalidPublicAccountIdsAreRejectedBeforeAnyStatusChange(String userId) throws Exception {
         createShortAccount(81002, "review_short_super", 3);
         try {

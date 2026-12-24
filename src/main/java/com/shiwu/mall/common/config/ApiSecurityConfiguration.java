@@ -1,6 +1,7 @@
 package com.shiwu.mall.common.config;
 
 import java.util.List;
+import java.util.Map;
 
 import com.shiwu.mall.common.exception.CommonErrorCode;
 import com.shiwu.mall.common.security.RealmAccountService;
@@ -16,6 +17,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.DelegatingPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -38,7 +40,7 @@ public class ApiSecurityConfiguration {
      */
     @Bean
     public PasswordEncoder passwordEncoder() {
-        return new DelegatingPasswordEncoder("bcrypt", java.util.Map.of("bcrypt", new BCryptPasswordEncoder(12)));
+        return new DelegatingPasswordEncoder("bcrypt", Map.of("bcrypt", new BCryptPasswordEncoder(12)));
     }
 
     /**
@@ -87,7 +89,7 @@ public class ApiSecurityConfiguration {
     public SecurityFilterChain fallbackSecurity(HttpSecurity httpSecurity, SecurityResponseWriter securityResponseWriter) throws Exception {
         httpSecurity.requestCache(cache -> cache.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(
-                        org.springframework.security.config.http.SessionCreationPolicy.STATELESS));
+                        SessionCreationPolicy.STATELESS));
         httpSecurity.formLogin(form -> form.disable()).httpBasic(basic -> basic.disable()).logout(logout -> logout.disable());
         httpSecurity.csrf(csrfTokenRepository -> csrfTokenRepository.disable()).authorizeHttpRequests(auth -> auth
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll().anyRequest().denyAll());

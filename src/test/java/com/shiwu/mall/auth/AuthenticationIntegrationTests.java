@@ -2,6 +2,7 @@ package com.shiwu.mall.auth;
 
 import java.net.CookieManager;
 import java.net.CookiePolicy;
+import java.net.HttpCookie;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -13,11 +14,21 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
+import com.shiwu.mall.admin.service.AdminAccountService;
+import com.shiwu.mall.admin.service.AdminManagementService;
 import com.shiwu.mall.admin.service.AdminPermissionService;
+import com.shiwu.mall.common.exception.BusinessException;
+import com.shiwu.mall.common.security.LoginRateLimiter;
+import com.shiwu.mall.common.security.RealmAccountService;
 import com.shiwu.mall.common.security.SessionPrincipal;
 import com.shiwu.mall.common.util.IdGenerator;
+import com.shiwu.mall.member.service.MemberAccountService;
 
+import jakarta.servlet.ServletContext;
+import org.assertj.core.api.Assertions;
+import org.json.JSONException;
 import org.json.JSONObject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -25,17 +36,20 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.session.data.redis.RedisIndexedSessionRepository;
+import org.springframework.test.context.ActiveProfiles;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * 在真实容器验证认证边界
  */
-@org.springframework.test.context.ActiveProfiles("test")
+@ActiveProfiles("test")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class AuthenticationIntegrationTests {
 
@@ -49,16 +63,16 @@ class AuthenticationIntegrationTests {
     private AdminPermissionService adminPermissionService;
 
     @Autowired
-    private com.shiwu.mall.admin.service.AdminManagementService adminManagementService;
+    private AdminManagementService adminManagementService;
 
     @Autowired
-    private com.shiwu.mall.common.security.LoginRateLimiter loginRateLimiter;
+    private LoginRateLimiter loginRateLimiter;
 
     @Autowired
-    private org.springframework.context.ApplicationContext applicationContext;
+    private ApplicationContext applicationContext;
 
     @Autowired
-    private jakarta.servlet.ServletContext servletContext;
+    private ServletContext servletContext;
 
     @Autowired
     @Qualifier("adminSessionRepository")
@@ -92,9 +106,9 @@ class AuthenticationIntegrationTests {
     void incompleteNullableAccountsCannotAuthenticate() {
         String hash = jdbcTemplate.queryForObject("SELECT password_hash FROM shiwu_admin_user WHERE username='test_super'", String.class);
         for (String realm : List.of("admin", "member")) {
-            com.shiwu.mall.common.security.RealmAccountService service = realm.equals("admin")
-                    ? applicationContext.getBean(com.shiwu.mall.admin.service.AdminAccountService.class)
-                    : applicationContext.getBean(com.shiwu.mall.member.service.MemberAccountService.class);
+            RealmAccountService service = realm.equals("admin")
+                    ? applicationContext.getBean(AdminAccountService.class)
+                    : applicationContext.getBean(MemberAccountService.class);
             for (String field : List.of("status", "auth_version", "password_hash")) {
                 long id = IdGenerator.nextId();
                 String table = "shiwu_" + realm + "_user";
@@ -107,9 +121,9 @@ class AuthenticationIntegrationTests {
                                 IdGenerator.nextId(), id);
                     }
                     jdbcTemplate.update("UPDATE " + table + " SET " + field + "=NULL WHERE id=?", id);
-                    org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.authenticate(username, "TestOnlyPassword!23"))
+                    Assertions.assertThatThrownBy(() -> service.authenticate(username, "TestOnlyPassword!23"))
                             .as(realm + "." + field)
-                            .isInstanceOf(org.springframework.security.authentication.BadCredentialsException.class);
+                            .isInstanceOf(BadCredentialsException.class);
                     if (!field.equals("password_hash")) {
                         SessionPrincipal principal = new SessionPrincipal();
                         principal.setId(Long.toString(id));
@@ -200,8 +214,8 @@ class AuthenticationIntegrationTests {
             for (Long id : original) {
                 jdbcTemplate.update("UPDATE shiwu_admin_user SET status=0 WHERE id=?", id);
             }
-            var one = java.util.concurrent.CompletableFuture.supplyAsync(() -> changeStatusResult(secondId, firstId));
-            var two = java.util.concurrent.CompletableFuture.supplyAsync(() -> changeStatusResult(firstId, secondId));
+            var one = CompletableFuture.supplyAsync(() -> changeStatusResult(secondId, firstId));
+            var two = CompletableFuture.supplyAsync(() -> changeStatusResult(firstId, secondId));
             assertThat(List.of(one.get(), two.get())).containsExactlyInAnyOrder(0, 30003);
             assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM shiwu_admin_user WHERE id IN (?,?) AND status=1", Long.class,
                     firstId, secondId)).isEqualTo(1L);
@@ -221,7 +235,7 @@ class AuthenticationIntegrationTests {
         try {
             adminManagementService.changeStatus(Long.toString(operatorId), Long.toString(targetId), 0, "parallel-test");
             return 0;
-        } catch (com.shiwu.mall.common.exception.BusinessException exception) {
+        } catch (BusinessException exception) {
             return exception.getErrorCode().getCode();
         }
     }
@@ -394,8 +408,8 @@ class AuthenticationIntegrationTests {
         Browser second = browser();
         String firstToken = first.csrf("h5");
         String secondToken = second.csrf("h5");
-        var one = java.util.concurrent.CompletableFuture.supplyAsync(() -> uncheckedRegister(first, username.toUpperCase(), firstToken));
-        var two = java.util.concurrent.CompletableFuture.supplyAsync(() -> uncheckedRegister(second, " " + username + " ", secondToken));
+        var one = CompletableFuture.supplyAsync(() -> uncheckedRegister(first, username.toUpperCase(), firstToken));
+        var two = CompletableFuture.supplyAsync(() -> uncheckedRegister(second, " " + username + " ", secondToken));
         assertThat(List.of(one.get(), two.get())).containsExactlyInAnyOrder(0, 40001);
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM shiwu_member_user WHERE username=?", Long.class, username)).isEqualTo(1L);
         assertCode(first.send("POST", "/api/h5/auth/register", "{\"username\":\"valid_name\",\"password\":\"short\"}", firstToken), 400, 10000);
@@ -438,14 +452,14 @@ class AuthenticationIntegrationTests {
     /**
      * 创建仅测试使用的凭证 JSON
      */
-    private String credentials(String username) throws org.json.JSONException {
+    private String credentials(String username) throws JSONException {
         return new JSONObject().put("username", username).put("password", "TestOnlyPassword!23").toString();
     }
 
     /**
      * 验证安全响应状态和公共请求编号
      */
-    private JSONObject assertCode(HttpResponse<String> response, int status, int code) throws org.json.JSONException {
+    private JSONObject assertCode(HttpResponse<String> response, int status, int code) throws JSONException {
         assertThat(response.statusCode()).withFailMessage(response.body()).isEqualTo(status);
         JSONObject body = new JSONObject(response.body());
         assertThat(body.getInt("code")).withFailMessage(response.body()).isEqualTo(code);
@@ -483,7 +497,7 @@ class AuthenticationIntegrationTests {
         String cookie(String realm) {
             return cookies.getCookieStore().getCookies().stream()
                     .filter(cookie -> cookie.getName().equals("SHIWU_" + realm.toUpperCase() + "_SESSION"))
-                    .map(java.net.HttpCookie::getValue).findFirst().orElse(null);
+                    .map(HttpCookie::getValue).findFirst().orElse(null);
         }
 
         /**

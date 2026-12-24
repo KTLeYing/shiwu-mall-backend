@@ -1,42 +1,47 @@
 package com.shiwu.mall.admin.service;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
-import com.shiwu.mall.admin.dto.vo.MenuVO;
-import com.shiwu.mall.admin.dto.vo.AdminMenuVO;
-import com.shiwu.mall.admin.dto.vo.AdminOptionsVO;
-import com.shiwu.mall.admin.dto.vo.EnumOptionVO;
-import com.shiwu.mall.admin.dto.vo.PermissionVO;
-import com.shiwu.mall.admin.dto.vo.RoleVO;
+import com.shiwu.mall.admin.audit.annotation.AuditOperation;
 import com.shiwu.mall.admin.dto.request.MenuSaveRequest;
 import com.shiwu.mall.admin.dto.request.PermissionSaveRequest;
 import com.shiwu.mall.admin.dto.request.RolePermissionRequest;
 import com.shiwu.mall.admin.dto.request.RoleSaveRequest;
-import com.shiwu.mall.admin.audit.annotation.AuditOperation;
-import com.shiwu.mall.admin.exception.AdminErrorCode;
-import com.shiwu.mall.admin.mapper.AdminDataMapper;
+import com.shiwu.mall.admin.dto.vo.AdminMenuVO;
+import com.shiwu.mall.admin.dto.vo.AdminOptionsVO;
+import com.shiwu.mall.admin.dto.vo.EnumOptionVO;
+import com.shiwu.mall.admin.dto.vo.MenuVO;
+import com.shiwu.mall.admin.dto.vo.PermissionVO;
+import com.shiwu.mall.admin.dto.vo.RoleVO;
 import com.shiwu.mall.admin.enums.AdminAuditActionEnum;
 import com.shiwu.mall.admin.enums.AdminAuditTargetEnum;
-import com.shiwu.mall.admin.enums.AdminModuleEnum;
 import com.shiwu.mall.admin.enums.AdminMenuTypeEnum;
+import com.shiwu.mall.admin.enums.AdminModuleEnum;
+import com.shiwu.mall.admin.exception.AdminErrorCode;
+import com.shiwu.mall.admin.mapper.AdminDataMapper;
+import com.shiwu.mall.admin.mapper.row.AdminMenuRow;
 import com.shiwu.mall.admin.mapper.row.AdminPermissionLockRow;
 import com.shiwu.mall.admin.mapper.row.AdminRoleLockRow;
-import com.shiwu.mall.admin.mapper.row.AdminMenuRow;
 import com.shiwu.mall.common.exception.BusinessException;
-import com.shiwu.mall.common.security.SessionRevocationService;
 import com.shiwu.mall.common.security.SessionPrincipal;
+import com.shiwu.mall.common.security.SessionRevocationService;
 import com.shiwu.mall.common.util.IdGenerator;
 
-import lombok.RequiredArgsConstructor;
 import lombok.Data;
+import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.StringUtils;
 
 /**
@@ -181,8 +186,8 @@ public class AdminPermissionService {
         List<String> affected = adminDataMapper.selectRoleUserIds(roleId);
         adminDataMapper.deleteRolePermission(roleId, permissionId);
         bumpUserVersions(affected, "SYSTEM");
-        org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
-                new org.springframework.transaction.support.TransactionSynchronization() {
+        TransactionSynchronizationManager.registerSynchronization(
+                new TransactionSynchronization() {
 
                     /**
                      * 事务提交后清理被撤权账号的旧会话
@@ -218,13 +223,13 @@ public class AdminPermissionService {
     public AdminOptionsVO options(SessionPrincipal principal) {
         requireSuperAdmin(principal);
         AdminOptionsVO adminOptionsVO = new AdminOptionsVO();
-        adminOptionsVO.setModules(java.util.Arrays.stream(AdminModuleEnum.values())
+        adminOptionsVO.setModules(Arrays.stream(AdminModuleEnum.values())
                 .map(item -> new EnumOptionVO(item.getCode(), item.getDesc())).toList());
-        adminOptionsVO.setAuditActions(java.util.Arrays.stream(com.shiwu.mall.admin.enums.AdminAuditActionEnum.values())
+        adminOptionsVO.setAuditActions(Arrays.stream(AdminAuditActionEnum.values())
                 .map(item -> new EnumOptionVO(item.getCode(), item.getDesc())).toList());
-        adminOptionsVO.setAuditTargets(java.util.Arrays.stream(AdminAuditTargetEnum.values())
+        adminOptionsVO.setAuditTargets(Arrays.stream(AdminAuditTargetEnum.values())
                 .map(item -> new EnumOptionVO(item.getCode(), item.getDesc())).toList());
-        adminOptionsVO.setMenuTypes(java.util.Arrays.stream(AdminMenuTypeEnum.values())
+        adminOptionsVO.setMenuTypes(Arrays.stream(AdminMenuTypeEnum.values())
                 .map(item -> new EnumOptionVO(item.getCode(), item.getDesc())).toList());
         return adminOptionsVO;
     }
@@ -326,7 +331,7 @@ public class AdminPermissionService {
         if (roleRows.isEmpty()) {
             throw new BusinessException(AdminErrorCode.ROLE_NOT_FOUND);
         }
-        Set<Long> permissionIds = request.getPermissionIds().stream().map(this::parseRequiredId).collect(java.util.stream.Collectors.toSet());
+        Set<Long> permissionIds = request.getPermissionIds().stream().map(this::parseRequiredId).collect(Collectors.toSet());
         if (!permissionIds.isEmpty() && adminDataMapper.countPermissions(permissionIds) != permissionIds.size()) {
             throw new BusinessException(AdminErrorCode.PERMISSION_NOT_FOUND);
         }
@@ -458,7 +463,7 @@ public class AdminPermissionService {
      */
     private void requireSuperAdmin(SessionPrincipal principal) {
         if (principal == null || !principal.getRoleCodes().contains("SUPER_ADMIN")) {
-            throw new org.springframework.security.access.AccessDeniedException("super administrator required");
+            throw new AccessDeniedException("super administrator required");
         }
     }
 
@@ -479,7 +484,7 @@ public class AdminPermissionService {
      */
     private String normalizeModule(String value) {
         String moduleCode = value == null ? "" : value.trim().toUpperCase();
-        boolean valid = java.util.Arrays.stream(AdminModuleEnum.values())
+        boolean valid = Arrays.stream(AdminModuleEnum.values())
                 .anyMatch(item -> item.getCode().equals(moduleCode));
         if (!valid) {
             throw new BusinessException(AdminErrorCode.PERMISSION_NOT_FOUND);

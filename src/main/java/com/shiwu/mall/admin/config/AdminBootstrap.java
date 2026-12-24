@@ -1,13 +1,15 @@
 package com.shiwu.mall.admin.config;
 
+import com.shiwu.mall.admin.mapper.AdminDataMapper;
 import com.shiwu.mall.common.security.CredentialRules;
 import com.shiwu.mall.common.util.IdGenerator;
-import com.shiwu.mall.admin.mapper.AdminDataMapper;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -33,7 +35,7 @@ public class AdminBootstrap implements ApplicationRunner {
 
     private final String demoPassword;
 
-    private final org.springframework.core.env.Environment environment;
+    private final Environment environment;
 
     /**
      * 读取外部注入的初始化凭证
@@ -43,7 +45,7 @@ public class AdminBootstrap implements ApplicationRunner {
             @Value("${app.auth.bootstrap.password:}") String password,
             @Value("${app.auth.demo.enabled:false}") boolean demoEnabled,
             @Value("${app.auth.demo.password:}") String demoPassword,
-            org.springframework.core.env.Environment environment) {
+            Environment environment) {
         this.adminDataMapper = adminDataMapper;
         this.transactionTemplate = transactionTemplate;
         this.passwordEncoder = passwordEncoder;
@@ -66,7 +68,7 @@ public class AdminBootstrap implements ApplicationRunner {
                 create(username, password, "初始超级管理员", "SUPER_ADMIN");
             }
             if (demoEnabled) {
-                if (!environment.acceptsProfiles(org.springframework.core.env.Profiles.of("local", "dev", "test"))) {
+                if (!environment.acceptsProfiles(Profiles.of("local", "dev", "test"))) {
                     throw new IllegalStateException("演示账号初始化仅允许本地和测试环境启用");
                 }
                 create("operator", demoPassword, "运营演示账号", "OPERATOR");

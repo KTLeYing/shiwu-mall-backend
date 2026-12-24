@@ -7,6 +7,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+
 import com.shiwu.mall.cart.dto.request.CartAddRequest;
 import com.shiwu.mall.cart.service.CartService;
 import com.shiwu.mall.common.exception.BusinessException;
@@ -19,12 +20,14 @@ import com.shiwu.mall.member.dto.request.MemberAddressSaveRequest;
 import com.shiwu.mall.member.service.MemberAddressService;
 import com.shiwu.mall.order.dto.request.*;
 import com.shiwu.mall.order.dto.vo.*;
+import com.shiwu.mall.order.enums.OrderStatusEnum;
 import com.shiwu.mall.order.exception.OrderErrorCode;
 import com.shiwu.mall.order.service.OrderService;
 import com.shiwu.mall.product.dto.request.*;
 import com.shiwu.mall.product.dto.vo.ProductVO;
 import com.shiwu.mall.product.exception.ProductErrorCode;
 import com.shiwu.mall.product.service.ProductService;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -251,8 +254,8 @@ class OrderInventoryIntegrationTests {
         String other = orderService.create(memberId, checkout(memberId, skuId, 1));
         transactionTemplate.executeWithoutResult(status -> {
             OrderVO locked = orderService.locked(other);
-            orderService.transition(locked, com.shiwu.mall.order.enums.OrderStatusEnum.PENDING_PAYMENT,
-                    com.shiwu.mall.order.enums.OrderStatusEnum.PENDING_SHIPMENT, memberId);
+            orderService.transition(locked, OrderStatusEnum.PENDING_PAYMENT,
+                    OrderStatusEnum.PENDING_SHIPMENT, memberId);
             inventoryService.confirm(other, memberId);
             inventoryService.confirm(other, memberId);
         });
@@ -379,8 +382,8 @@ class OrderInventoryIntegrationTests {
         CompletableFuture<Integer> cancel = CompletableFuture.supplyAsync(() -> after(start, () -> orderService.cancel(memberId, id)));
         CompletableFuture<Integer> confirm = CompletableFuture.supplyAsync(() -> after(start, () -> transactionTemplate.executeWithoutResult(status -> {
             OrderVO locked = orderService.locked(id);
-            orderService.transition(locked, com.shiwu.mall.order.enums.OrderStatusEnum.PENDING_PAYMENT,
-                    com.shiwu.mall.order.enums.OrderStatusEnum.PENDING_SHIPMENT, memberId);
+            orderService.transition(locked, OrderStatusEnum.PENDING_PAYMENT,
+                    OrderStatusEnum.PENDING_SHIPMENT, memberId);
             inventoryService.confirm(id, memberId);
         })));
         start.countDown();

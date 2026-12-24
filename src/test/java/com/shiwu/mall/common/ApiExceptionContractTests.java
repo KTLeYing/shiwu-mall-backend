@@ -7,21 +7,23 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 
+import contract.fixture.ContractSecurityConfiguration;
 import contract.fixture.ExceptionContractController;
 import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.ActiveProfiles;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * 验证统一响应、整数错误码和全局异常处理
  */
-@org.springframework.test.context.ActiveProfiles("test")
+@ActiveProfiles("test")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@Import({ExceptionContractController.class, contract.fixture.ContractSecurityConfiguration.class})
+@Import({ExceptionContractController.class, ContractSecurityConfiguration.class})
 class ApiExceptionContractTests {
 
     @LocalServerPort

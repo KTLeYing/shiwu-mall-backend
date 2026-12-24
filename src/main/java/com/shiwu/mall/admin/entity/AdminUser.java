@@ -1,5 +1,7 @@
 package com.shiwu.mall.admin.entity;
 
+import java.time.LocalDateTime;
+
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
@@ -45,12 +47,12 @@ public class AdminUser {
     /**
      * 创建时间
      */
-    private java.time.LocalDateTime createTime;
+    private LocalDateTime createTime;
 
     /**
      * 最后更新时间，由业务更新时维护
      */
-    private java.time.LocalDateTime updateTime;
+    private LocalDateTime updateTime;
 
     /**
      * 创建人标识，系统初始化使用 SYSTEM，业务操作使用账号 ID

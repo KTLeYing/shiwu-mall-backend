@@ -6,16 +6,19 @@ import java.util.List;
 import com.shiwu.mall.common.dto.vo.FieldViolationVO;
 import com.shiwu.mall.common.dto.vo.ValidationErrorVO;
 import com.shiwu.mall.common.response.ApiResponse;
+import com.shiwu.mall.common.security.SecurityAuditLogger;
 import com.shiwu.mall.common.web.RequestIdFilter;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -35,10 +38,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     /**
      * 保留方法授权失败的安全边界
      */
-    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ApiResponse<Void>> handleAccessDenied(
-            org.springframework.security.access.AccessDeniedException exception, HttpServletRequest request) {
-        com.shiwu.mall.common.security.SecurityAuditLogger.denied(request);
+            AccessDeniedException exception, HttpServletRequest request) {
+        SecurityAuditLogger.denied(request);
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(ApiResponse.failure(CommonErrorCode.FORBIDDEN,
                 null, RequestIdFilter.getRequestId(request)));
     }
@@ -46,9 +49,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     /**
      * 依赖故障不降级为密码错误或匿名放行
      */
-    @ExceptionHandler(org.springframework.dao.DataAccessException.class)
+    @ExceptionHandler(DataAccessException.class)
     public ApiResponse<Void> handleDependencyFailure(
-            org.springframework.dao.DataAccessException exception, HttpServletRequest request) {
+            DataAccessException exception, HttpServletRequest request) {
         log.error("[系统异常处理]认证数据依赖不可用, path={}", request.getRequestURI(), exception);
         return ApiResponse.failure(CommonErrorCode.INTERNAL_ERROR, null, RequestIdFilter.getRequestId(request));
     }

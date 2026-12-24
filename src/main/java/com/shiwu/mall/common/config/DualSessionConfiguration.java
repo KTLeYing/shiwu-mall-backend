@@ -2,6 +2,7 @@ package com.shiwu.mall.common.config;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Locale;
 
 import com.shiwu.mall.common.exception.CommonErrorCode;
 import com.shiwu.mall.common.security.SecurityResponseWriter;
@@ -9,6 +10,8 @@ import com.shiwu.mall.common.security.SecurityResponseWriter;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.Filter;
 import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -20,11 +23,12 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
-import org.springframework.data.redis.serializer.StringRedisSerializer;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.listener.PatternTopic;
 import org.springframework.data.redis.listener.RedisMessageListenerContainer;
+import org.springframework.data.redis.serializer.StringRedisSerializer;
 import org.springframework.session.data.redis.RedisIndexedSessionRepository;
+import org.springframework.session.data.redis.config.ConfigureNotifyKeyspaceEventsAction;
 import org.springframework.session.web.http.CookieHttpSessionIdResolver;
 import org.springframework.session.web.http.DefaultCookieSerializer;
 import org.springframework.session.web.http.SessionRepositoryFilter;
@@ -43,7 +47,7 @@ public class DualSessionConfiguration {
     public InitializingBean sessionRedisNotifications(RedisConnectionFactory redisConnectionFactory) {
         return () -> {
             try (var connection = redisConnectionFactory.getConnection()) {
-                new org.springframework.session.data.redis.config.ConfigureNotifyKeyspaceEventsAction().configure(connection);
+                new ConfigureNotifyKeyspaceEventsAction().configure(connection);
             }
         };
     }
@@ -130,7 +134,7 @@ public class DualSessionConfiguration {
     private RedisIndexedSessionRepository repository(RedisTemplate<String, Object> sessionRedisTemplate, String realm,
             AuthProperties authProperties, ApplicationEventPublisher applicationEventPublisher) {
         RedisIndexedSessionRepository sessionRepository = new RedisIndexedSessionRepository(sessionRedisTemplate);
-        sessionRepository.setRedisKeyNamespace(authProperties.getSessionPrefix() + ":" + realm.toLowerCase(java.util.Locale.ROOT));
+        sessionRepository.setRedisKeyNamespace(authProperties.getSessionPrefix() + ":" + realm.toLowerCase(Locale.ROOT));
         sessionRepository.setDefaultMaxInactiveInterval(authProperties.idle(realm));
         sessionRepository.setApplicationEventPublisher(applicationEventPublisher);
         sessionRepository.setCleanupCron("0 * * * * *");
@@ -163,8 +167,8 @@ public class DualSessionConfiguration {
                 }
                 if (cause != null && !response.isCommitted()) {
                     response.resetBuffer();
-                    securityResponseWriter.write((jakarta.servlet.http.HttpServletRequest) request,
-                            (jakarta.servlet.http.HttpServletResponse) response, 200, CommonErrorCode.INTERNAL_ERROR);
+                    securityResponseWriter.write((HttpServletRequest) request,
+                            (HttpServletResponse) response, 200, CommonErrorCode.INTERNAL_ERROR);
                 } else if (exception instanceof IOException io) {
                     throw io;
                 } else if (exception instanceof ServletException servlet) {
@@ -175,7 +179,7 @@ public class DualSessionConfiguration {
             }
         };
         FilterRegistrationBean<Filter> registration = new FilterRegistrationBean<>(guardedFilter);
-        registration.setName(realm.toLowerCase(java.util.Locale.ROOT) + "SessionFilter");
+        registration.setName(realm.toLowerCase(Locale.ROOT) + "SessionFilter");
         registration.addUrlPatterns(path + "/*");
         registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 2);
         registration.setDispatcherTypes(DispatcherType.REQUEST);

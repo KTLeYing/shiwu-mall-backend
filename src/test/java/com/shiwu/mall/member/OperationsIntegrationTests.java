@@ -4,10 +4,12 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+
 import com.shiwu.mall.common.exception.BusinessException;
 import com.shiwu.mall.common.security.SessionPrincipal;
 import com.shiwu.mall.common.util.IdGenerator;
@@ -22,6 +24,7 @@ import com.shiwu.mall.member.service.MemberManagementService;
 import com.shiwu.mall.report.controller.admin.AdminReportController;
 import com.shiwu.mall.report.dto.vo.DashboardVO;
 import com.shiwu.mall.report.service.ReportService;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -244,7 +247,7 @@ class OperationsIntegrationTests {
 
     private void authenticate(String... permissions) {
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
-                "test-admin", "unused", java.util.Arrays.stream(permissions).map(SimpleGrantedAuthority::new).toList()));
+                "test-admin", "unused", Arrays.stream(permissions).map(SimpleGrantedAuthority::new).toList()));
     }
 
     private void disableAfter(CountDownLatch start, String memberId) {

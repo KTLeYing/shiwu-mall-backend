@@ -57,6 +57,8 @@ com.shiwu.mall
 
 ## 类、字段和 Lombok
 
+- Java 类型统一通过文件顶部的显式 `import` 导入，正文使用简短类名；字段、泛型、方法签名、注解、静态方法调用和测试代码均遵循此规则，不在正文直接书写 `com.shiwu.mall.product.dto.vo.ProductVO` 等全限定类型名
+- import 按 JDK 类型、项目类型、第三方类型和静态导入分组，组内按名称排序并去重；同名类型确实冲突时才保留必要的全限定名，配置字符串或反射所需的完整类名保持原协议
 - 可变 DTO、VO、Entity 使用普通字段和 Lombok `@Data`，不使用 `record`
 - Lombok 注解必须通过显式 import 使用，例如 `import lombok.extern.slf4j.Slf4j;` 后写 `@Slf4j`，禁止写 `@lombok.extern.slf4j.Slf4j`、`@lombok.Data` 等全限定注解
 - 纯依赖注入类使用 `@RequiredArgsConstructor` 和 `final` 字段，不手写重复构造方法

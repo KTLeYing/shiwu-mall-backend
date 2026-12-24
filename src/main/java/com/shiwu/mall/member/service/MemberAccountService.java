@@ -1,6 +1,7 @@
 package com.shiwu.mall.member.service;
 
 import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 
 import com.shiwu.mall.common.exception.BusinessException;
@@ -16,14 +17,14 @@ import com.shiwu.mall.member.security.MemberPrincipal;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import jakarta.annotation.PostConstruct;
-
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import lombok.extern.slf4j.Slf4j;
 
 /**
  * 实现会员注册及固定身份域认证
@@ -68,7 +69,7 @@ public class MemberAccountService implements RealmAccountService {
                 || !Integer.valueOf(1).equals(user.getStatus()) || user.getAuthVersion() == null) {
             log.warn("[登录处理]凭证校验失败, realm={}, reason={}, requestId={}", realm(),
                     user == null ? "account_missing" : !valid ? "password_mismatch" : "account_unavailable",
-                    org.slf4j.MDC.get("requestId"));
+                    MDC.get("requestId"));
             throw new BadCredentialsException("invalid_credentials");
         }
         MemberPrincipal principal = new MemberPrincipal();
@@ -88,7 +89,7 @@ public class MemberAccountService implements RealmAccountService {
     public boolean isCurrent(SessionPrincipal principal) {
         MemberUser user = memberUserMapper.selectById(principal.getId());
         return user != null && Integer.valueOf(1).equals(user.getStatus())
-                && java.util.Objects.equals(user.getAuthVersion(), principal.getAuthVersion());
+                && Objects.equals(user.getAuthVersion(), principal.getAuthVersion());
     }
 
     /**

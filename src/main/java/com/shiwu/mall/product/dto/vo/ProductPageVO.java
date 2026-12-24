@@ -1,5 +1,7 @@
 package com.shiwu.mall.product.dto.vo;
 
+import java.util.List;
+
 import lombok.Data;
 
 /**
@@ -11,7 +13,7 @@ public class ProductPageVO {
     /**
      * 当前页商品记录
      */
-    private java.util.List<ProductVO> records;
+    private List<ProductVO> records;
 
     /**
      * 总记录数

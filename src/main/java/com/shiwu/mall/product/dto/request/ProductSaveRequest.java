@@ -1,7 +1,10 @@
 package com.shiwu.mall.product.dto.request;
 
-import lombok.Data;
+import java.util.List;
+
 import jakarta.validation.constraints.*;
+import lombok.Data;
+
 /**
  * 保存单规格商品、默认 SKU 和有序图片
  */
@@ -92,5 +95,5 @@ public class ProductSaveRequest {
      */
     @NotNull(message = "请上传商品图片")
     @Size(min = 1, max = 10, message = "商品图片必须为 1 至 10 张")
-    private java.util.List<@NotBlank @Pattern(regexp = "[1-9][0-9]{0,18}") String> imageIds;
+    private List<@NotBlank @Pattern(regexp = "[1-9][0-9]{0,18}") String> imageIds;
 }

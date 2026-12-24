@@ -1,6 +1,7 @@
 package com.shiwu.mall.inventory.service;
 
 import java.util.*;
+
 import com.shiwu.mall.admin.audit.annotation.AuditOperation;
 import com.shiwu.mall.admin.enums.*;
 import com.shiwu.mall.common.exception.BusinessException;
@@ -8,12 +9,15 @@ import com.shiwu.mall.common.util.IdGenerator;
 import com.shiwu.mall.inventory.dto.request.*;
 import com.shiwu.mall.inventory.dto.vo.*;
 import com.shiwu.mall.inventory.entity.InventoryReservation;
+import com.shiwu.mall.inventory.enums.InventoryActionEnum;
 import com.shiwu.mall.inventory.exception.InventoryErrorCode;
 import com.shiwu.mall.inventory.mapper.InventoryMapper;
 import com.shiwu.mall.order.dto.vo.OrderItemVO;
+import com.shiwu.mall.order.exception.OrderErrorCode;
 import com.shiwu.mall.product.dto.vo.CategoryVO;
 import com.shiwu.mall.product.dto.vo.ProductVO;
 import com.shiwu.mall.product.mapper.ProductMapper;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -52,7 +56,7 @@ public class InventoryService {
         for (String skuId : skuIds) {
             ProductVO productVO = inventoryMapper.snapshot(skuId);
             if (productVO == null || !"ON_SALE".equals(productVO.getStatus()) || !visible.contains(productVO.getCategoryId())) {
-                throw new BusinessException(com.shiwu.mall.order.exception.OrderErrorCode.PRODUCT_UNAVAILABLE);
+                throw new BusinessException(OrderErrorCode.PRODUCT_UNAVAILABLE);
             }
             products.put(skuId, productVO);
         }
@@ -143,7 +147,7 @@ public class InventoryService {
         validatePage(input);
         InventoryLogPageVO pageVO = new InventoryLogPageVO();
         pageVO.setRecords(inventoryMapper.logs(input, offset(input)));
-        pageVO.getRecords().forEach(item -> item.setActionDesc(com.shiwu.mall.inventory.enums.InventoryActionEnum.description(item.getAction())));
+        pageVO.getRecords().forEach(item -> item.setActionDesc(InventoryActionEnum.description(item.getAction())));
         pageVO.setTotal(inventoryMapper.logCount(input));
         pageVO.setPage(input.getPage());
         pageVO.setPageSize(input.getPageSize());

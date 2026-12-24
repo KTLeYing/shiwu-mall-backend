@@ -1,6 +1,7 @@
 package com.shiwu.mall.product.service;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -17,12 +18,13 @@ import com.shiwu.mall.product.dto.vo.*;
 import com.shiwu.mall.product.enums.ProductStatusEnum;
 import com.shiwu.mall.product.exception.ProductErrorCode;
 import com.shiwu.mall.product.mapper.ProductMapper;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 /**
@@ -297,7 +299,7 @@ public class ProductService {
      * 返回后端维护的商品状态下拉项
      */
     public List<ProductOptionVO> options() {
-        return java.util.Arrays.stream(ProductStatusEnum.values()).map(status -> {
+        return Arrays.stream(ProductStatusEnum.values()).map(status -> {
             ProductOptionVO optionVO = new ProductOptionVO();
             optionVO.setCode(status.getCode());
             optionVO.setDesc(status.getDesc());
@@ -358,7 +360,7 @@ public class ProductService {
      */
     private void decorate(ProductVO productVO, boolean publicOnly) {
         productVO.setCoverUrl(productVO.getCoverId() == null ? "" : imageUrl(productVO.getCoverId(), publicOnly));
-        productVO.setStatusDesc(java.util.Arrays.stream(ProductStatusEnum.values())
+        productVO.setStatusDesc(Arrays.stream(ProductStatusEnum.values())
                 .filter(status -> status.getCode().equals(productVO.getStatus())).map(ProductStatusEnum::getDesc).findFirst().orElse("未知状态"));
     }
 

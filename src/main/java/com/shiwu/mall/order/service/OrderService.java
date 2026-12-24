@@ -6,12 +6,15 @@ import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.*;
+
 import com.shiwu.mall.cart.dto.vo.CartItemVO;
-import com.shiwu.mall.coupon.service.CouponService;
-import com.shiwu.mall.coupon.dto.vo.MemberCouponVO;
 import com.shiwu.mall.cart.service.CartService;
 import com.shiwu.mall.common.exception.BusinessException;
 import com.shiwu.mall.common.util.IdGenerator;
+import com.shiwu.mall.coupon.dto.vo.MemberCouponVO;
+import com.shiwu.mall.coupon.service.CouponService;
+import com.shiwu.mall.inventory.exception.InventoryErrorCode;
+import com.shiwu.mall.inventory.mapper.InventoryMapper;
 import com.shiwu.mall.inventory.service.InventoryService;
 import com.shiwu.mall.member.dto.vo.AddressVO;
 import com.shiwu.mall.member.mapper.MemberResourceMapper;
@@ -21,14 +24,14 @@ import com.shiwu.mall.order.dto.vo.*;
 import com.shiwu.mall.order.enums.OrderStatusEnum;
 import com.shiwu.mall.order.exception.OrderErrorCode;
 import com.shiwu.mall.order.mapper.OrderMapper;
-import com.shiwu.mall.inventory.mapper.InventoryMapper;
-import com.shiwu.mall.refund.mapper.RefundMapper;
-import com.shiwu.mall.refund.dto.vo.RefundVO;
-import com.shiwu.mall.refund.enums.RefundStatusEnum;
 import com.shiwu.mall.product.dto.vo.ProductVO;
 import com.shiwu.mall.product.entity.ProductImage;
 import com.shiwu.mall.product.service.ProductImageService;
 import com.shiwu.mall.product.service.ProductService;
+import com.shiwu.mall.refund.dto.vo.RefundVO;
+import com.shiwu.mall.refund.enums.RefundStatusEnum;
+import com.shiwu.mall.refund.mapper.RefundMapper;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
@@ -253,7 +256,7 @@ public class OrderService {
             }
             if (productVO == null || productVO.getPrice() == null || productVO.getPrice() < 0 || productVO.getStock() == null
                     || productVO.getStock() < line.getQuantity() || !line.getSkuId().equals(productVO.getSkuId())) {
-                throw new BusinessException(com.shiwu.mall.inventory.exception.InventoryErrorCode.STOCK_INSUFFICIENT);
+                throw new BusinessException(InventoryErrorCode.STOCK_INSUFFICIENT);
             }
             OrderItemVO item = new OrderItemVO();
             item.setProductId(productVO.getId());

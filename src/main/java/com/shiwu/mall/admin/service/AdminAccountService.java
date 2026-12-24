@@ -1,6 +1,8 @@
 package com.shiwu.mall.admin.service;
 
 import java.time.Instant;
+import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 import com.shiwu.mall.admin.entity.AdminUser;
@@ -12,12 +14,12 @@ import com.shiwu.mall.common.security.SessionPrincipal;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import jakarta.annotation.PostConstruct;
-
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import lombok.extern.slf4j.Slf4j;
 
 /**
  * 校验管理员凭证与实时账号版本
@@ -60,13 +62,13 @@ public class AdminAccountService implements RealmAccountService {
         boolean hasPassword = user != null && user.getPasswordHash() != null && !user.getPasswordHash().isBlank();
         boolean valid = passwordEncoder.matches(CredentialRules.passwordValid(password) ? password : "invalid-password",
                 hasPassword ? user.getPasswordHash() : dummyPasswordHash);
-        java.util.List<String> roles = user == null ? java.util.List.of() : adminPermissionService.roles(user.getId());
+        List<String> roles = user == null ? List.of() : adminPermissionService.roles(user.getId());
         if (!CredentialRules.passwordValid(password) || user == null || !hasPassword || !valid
                 || !Integer.valueOf(1).equals(user.getStatus()) || user.getAuthVersion() == null || roles.isEmpty()) {
             log.warn("[登录处理]凭证校验失败, realm={}, reason={}, requestId={}", realm(),
                     user == null ? "account_missing" : !valid ? "password_mismatch"
                             : roles.isEmpty() ? "no_enabled_role" : "account_unavailable",
-                    org.slf4j.MDC.get("requestId"));
+                    MDC.get("requestId"));
             throw new BadCredentialsException("invalid_credentials");
         }
         AdminPrincipal principal = new AdminPrincipal();
@@ -88,7 +90,7 @@ public class AdminAccountService implements RealmAccountService {
     public boolean isCurrent(SessionPrincipal principal) {
         AdminUser user = adminUserMapper.selectById(principal.getId());
         return user != null && Integer.valueOf(1).equals(user.getStatus())
-                && java.util.Objects.equals(user.getAuthVersion(), principal.getAuthVersion())
+                && Objects.equals(user.getAuthVersion(), principal.getAuthVersion())
                 && !adminPermissionService.roles(user.getId()).isEmpty();
     }
 }

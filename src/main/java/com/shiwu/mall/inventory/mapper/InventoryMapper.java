@@ -1,11 +1,15 @@
 package com.shiwu.mall.inventory.mapper;
 
 import java.util.List;
-import org.apache.ibatis.annotations.Mapper;
-import org.apache.ibatis.annotations.Param;
+
 import com.shiwu.mall.inventory.dto.request.InventoryQueryRequest;
 import com.shiwu.mall.inventory.dto.vo.*;
 import com.shiwu.mall.inventory.entity.InventoryReservation;
+import com.shiwu.mall.order.dto.vo.OrderItemVO;
+import com.shiwu.mall.product.dto.vo.ProductVO;
+
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 
 /**
  * inventory数据库访问与条件更新
@@ -26,7 +30,7 @@ public interface InventoryMapper {
     /**
      * 在持锁后读取当前商品与价格快照
      */
-    com.shiwu.mall.product.dto.vo.ProductVO snapshot(@Param("skuId") String skuId);
+    ProductVO snapshot(@Param("skuId") String skuId);
 
     /**
      * 查找规格所属商品
@@ -56,7 +60,7 @@ public interface InventoryMapper {
     /**
      * 保存预占行
      */
-    int insertReservation(@Param("id") String id, @Param("orderId") String orderId, @Param("item") com.shiwu.mall.order.dto.vo.OrderItemVO item, @Param("operator") String operator);
+    int insertReservation(@Param("id") String id, @Param("orderId") String orderId, @Param("item") OrderItemVO item, @Param("operator") String operator);
 
     /**
      * 读取并锁定订单预占行

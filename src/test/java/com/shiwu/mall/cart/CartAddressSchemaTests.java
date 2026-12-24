@@ -4,10 +4,13 @@ import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+
 import com.shiwu.mall.support.H2SqlScriptResources;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.support.EncodedResource;
@@ -57,7 +60,7 @@ class CartAddressSchemaTests {
             try (var statement = connection.createStatement()) {
                 statement.executeUpdate("INSERT INTO shiwu_cart_item (id, member_id, sku_id) VALUES (1, 1, 10)");
                 assertThatThrownBy(() -> statement.executeUpdate("INSERT INTO shiwu_cart_item (id, member_id, sku_id) VALUES (2, 1, 10)"))
-                        .isInstanceOf(java.sql.SQLException.class);
+                        .isInstanceOf(SQLException.class);
                 statement.executeUpdate("INSERT INTO shiwu_cart_item (id, member_id, sku_id) VALUES (3, 2, 10)");
                 try (ResultSet result = statement.executeQuery("SELECT quantity, selected, version, create_time, update_time FROM shiwu_cart_item WHERE id = 1")) {
                     assertThat(result.next()).isTrue();

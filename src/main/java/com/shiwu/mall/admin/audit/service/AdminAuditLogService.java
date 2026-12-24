@@ -1,10 +1,15 @@
 package com.shiwu.mall.admin.audit.service;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Objects;
+
+import com.shiwu.mall.admin.audit.event.AuditLogEvent;
 import com.shiwu.mall.admin.dto.request.AuditQueryRequest;
 import com.shiwu.mall.admin.dto.vo.AuditLogPageVO;
-import com.shiwu.mall.admin.audit.event.AuditLogEvent;
-import com.shiwu.mall.admin.exception.AdminErrorCode;
 import com.shiwu.mall.admin.enums.AdminAuditActionEnum;
+import com.shiwu.mall.admin.exception.AdminErrorCode;
 import com.shiwu.mall.admin.mapper.AdminDataMapper;
 import com.shiwu.mall.common.exception.BusinessException;
 import com.shiwu.mall.common.security.SessionPrincipal;
@@ -52,11 +57,11 @@ public class AdminAuditLogService {
     public AuditLogPageVO page(AuditQueryRequest request, SessionPrincipal principal) {
         requireSuperAdmin(principal);
         String module = request.getModule() == null ? "" : request.getModule().trim();
-        java.util.List<String> actions = request.getActions() == null ? new java.util.ArrayList<>() :
-                request.getActions().stream().filter(java.util.Objects::nonNull).map(String::trim)
+        List<String> actions = request.getActions() == null ? new ArrayList<>() :
+                request.getActions().stream().filter(Objects::nonNull).map(String::trim)
                         .filter(value -> !value.isBlank()).distinct().toList();
         if (actions.isEmpty() && request.getAction() != null && !request.getAction().isBlank()) {
-            actions = java.util.List.of(request.getAction().trim());
+            actions = List.of(request.getAction().trim());
         }
         actions = actions.stream().filter(this::validAction).toList();
         String operatorUsername = request.getOperatorUsername() == null ? "" : request.getOperatorUsername().trim();
@@ -84,7 +89,7 @@ public class AdminAuditLogService {
      * 校验动作编码是否属于当前枚举
      */
     private boolean validAction(String action) {
-        return java.util.Arrays.stream(AdminAuditActionEnum.values())
+        return Arrays.stream(AdminAuditActionEnum.values())
                 .anyMatch(item -> item.getCode().equals(action));
     }
 }

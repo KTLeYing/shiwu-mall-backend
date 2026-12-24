@@ -18,6 +18,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -87,7 +88,7 @@ public class ExceptionContractController {
      * 验证方法授权拒绝经过 MVC 后仍保持安全错误边界
      */
     @GetMapping("/method-denied")
-    @org.springframework.security.access.prepost.PreAuthorize("denyAll()")
+    @PreAuthorize("denyAll()")
     public void methodDenied() {
         throw new IllegalStateException("方法授权失败时不应执行方法体");
     }

@@ -22,12 +22,14 @@ import com.shiwu.mall.product.dto.vo.*;
 import com.shiwu.mall.product.exception.ProductErrorCode;
 import com.shiwu.mall.product.service.ProductImageService;
 import com.shiwu.mall.product.service.ProductService;
+
+import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.beans.BeanUtils;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.mock.web.MockMultipartFile;
@@ -246,7 +248,7 @@ class ProductIntegrationTests {
         ProductSaveRequest input = product(List.of(image.getString("id")));
         JSONObject save = new JSONObject().put("categoryId", input.getCategoryId()).put("name", input.getName())
                 .put("description", "真实接口联调详情").put("price", 1299).put("stock", 10).put("status", "ON_SALE")
-                .put("imageIds", new org.json.JSONArray().put(image.getString("id")));
+                .put("imageIds", new JSONArray().put(image.getString("id")));
         String productId = success(post("/api/admin/product/save", save.toString(), token)).getString("data");
         JSONObject detail = success(get(guest, "/api/h5/product/detail/" + productId)).getJSONObject("data");
         assertThat(detail.getString("createTime")).matches("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}");
