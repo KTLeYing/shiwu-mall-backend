@@ -15,6 +15,19 @@ spring:
       port: ${SHIWU_REDIS_PORT:6379}
       password: ${SHIWU_REDIS_PASSWORD:}
       timeout: 3s
+  mail:
+    host: ${SHIWU_SMTP_HOST:127.0.0.1}
+    port: ${SHIWU_SMTP_PORT:1025}
+    username: ${SHIWU_SMTP_USERNAME:}
+    password: ${SHIWU_SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${SHIWU_SMTP_AUTH:false}
+      mail.smtp.starttls.enable: ${SHIWU_SMTP_TLS:false}
+      mail.smtp.ssl.enable: ${SHIWU_SMTP_SSL:false}
+      mail.smtp.ssl.checkserveridentity: true
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
   servlet:
     multipart:
       max-file-size: 5MB
@@ -46,5 +59,10 @@ app:
     demo:
       enabled: ${SHIWU_DEMO_ENABLED:false}
       password: ${SHIWU_DEMO_PASSWORD:}
+  notification:
+    enabled: ${SHIWU_NOTIFICATION_ENABLED:false}
+    worker-enabled: ${SHIWU_NOTIFICATION_WORKER_ENABLED:false}
+    batch-size: ${SHIWU_NOTIFICATION_BATCH_SIZE:50}
+    from: ${SHIWU_NOTIFICATION_FROM:notification@shiwu.test}
   http-log:
     max-body-bytes: 4096

@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS `shiwu_product_item` (
   `name` varchar(128) DEFAULT '' COMMENT '商品名称',
   `subtitle` varchar(256) DEFAULT '' COMMENT '商品简述',
   `description` text DEFAULT NULL COMMENT '纯文本商品详情',
+  `specifications_json` text DEFAULT NULL COMMENT '有序规格维度JSON，空值表示无规格',
   `status` varchar(16) DEFAULT 'OFF_SALE' COMMENT '商品状态，ON_SALE：上架，OFF_SALE：下架',
   `recommended` tinyint DEFAULT 0 COMMENT '首页推荐，1：是，0：否',
   `sort_order` int DEFAULT 0 COMMENT '排序值',
@@ -35,7 +36,10 @@ CREATE TABLE IF NOT EXISTS `shiwu_product_item` (
 CREATE TABLE IF NOT EXISTS `shiwu_product_sku` (
   `id` bigint NOT NULL COMMENT '主键ID',
   `product_id` bigint DEFAULT 0 COMMENT '商品ID',
-  `name` varchar(64) DEFAULT '默认规格' COMMENT '规格名称',
+  `name` varchar(128) DEFAULT '默认规格' COMMENT '规格名称',
+  `spec_key` varchar(256) COLLATE utf8mb4_bin DEFAULT '' COMMENT '长度前缀编码的规格组合唯一键',
+  `spec_values_json` text DEFAULT NULL COMMENT '有序规格组合值JSON',
+  `status` tinyint DEFAULT 1 COMMENT '状态，1：启用，0：停用',
   `price` int DEFAULT 0 COMMENT '售价，单位分',
   `stock` int DEFAULT 0 COMMENT '可用库存',
   `reserved_stock` int DEFAULT 0 COMMENT '预占库存',
@@ -44,7 +48,7 @@ CREATE TABLE IF NOT EXISTS `shiwu_product_sku` (
   `create_by` varchar(64) DEFAULT '' COMMENT '创建人',
   `update_by` varchar(64) DEFAULT '' COMMENT '更新人',
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_product_id` (`product_id`)
+  UNIQUE KEY `uk_product_id_spec_key` (`product_id`,`spec_key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='拾物商城系统-商品模块-规格库存表';
 
 CREATE TABLE IF NOT EXISTS `shiwu_product_image` (
@@ -89,3 +93,17 @@ CREATE TABLE IF NOT EXISTS `shiwu_product_banner` (
   KEY `idx_status_sort_order` (`status`,`sort_order`),
   KEY `idx_product_id` (`product_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='拾物商城系统-商品模块-首页轮播图表';
+
+CREATE TABLE IF NOT EXISTS `shiwu_inventory_warning` (
+  `id` bigint NOT NULL COMMENT '主键ID',
+  `sku_id` bigint DEFAULT 0 COMMENT '商品规格ID',
+  `threshold` int DEFAULT 0 COMMENT '可用库存预警阈值',
+  `enabled` tinyint DEFAULT 1 COMMENT '是否启用，1：启用，0：停用',
+  `version` int DEFAULT 1 COMMENT '配置版本号',
+  `create_time` timestamp DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `update_time` timestamp DEFAULT CURRENT_TIMESTAMP COMMENT '更新时间',
+  `create_by` varchar(64) DEFAULT '' COMMENT '创建人',
+  `update_by` varchar(64) DEFAULT '' COMMENT '更新人',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_sku_id` (`sku_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='拾物商城系统-库存模块-预警配置表';

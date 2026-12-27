@@ -3,21 +3,31 @@ package com.shiwu.mall.refund.service;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+
 import com.shiwu.mall.admin.audit.annotation.AuditOperation;
-import com.shiwu.mall.admin.enums.*;
+import com.shiwu.mall.admin.enums.AdminAuditActionEnum;
+import com.shiwu.mall.admin.enums.AdminAuditTargetEnum;
+import com.shiwu.mall.admin.enums.AdminModuleEnum;
 import com.shiwu.mall.common.exception.BusinessException;
 import com.shiwu.mall.common.util.IdGenerator;
 import com.shiwu.mall.inventory.service.InventoryService;
+import com.shiwu.mall.notification.enums.NotificationTypeEnum;
+import com.shiwu.mall.notification.service.NotificationEventService;
 import com.shiwu.mall.order.dto.vo.OrderVO;
 import com.shiwu.mall.order.enums.OrderStatusEnum;
 import com.shiwu.mall.order.exception.OrderErrorCode;
 import com.shiwu.mall.order.service.OrderService;
 import com.shiwu.mall.payment.config.MockPaymentPolicy;
-import com.shiwu.mall.refund.dto.request.*;
-import com.shiwu.mall.refund.dto.vo.*;
+import com.shiwu.mall.refund.dto.request.RefundApplyRequest;
+import com.shiwu.mall.refund.dto.request.RefundQueryRequest;
+import com.shiwu.mall.refund.dto.request.RefundReviewRequest;
+import com.shiwu.mall.refund.dto.vo.RefundOptionVO;
+import com.shiwu.mall.refund.dto.vo.RefundPageVO;
+import com.shiwu.mall.refund.dto.vo.RefundVO;
 import com.shiwu.mall.refund.enums.RefundStatusEnum;
 import com.shiwu.mall.refund.exception.RefundErrorCode;
 import com.shiwu.mall.refund.mapper.RefundMapper;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
@@ -37,6 +47,7 @@ public class RefundService {
     private final RefundMapper refundMapper;
     private final InventoryService inventoryService;
     private final MockPaymentPolicy mockPaymentPolicy;
+    private final NotificationEventService notificationEventService;
 
     /**
      * 仅本人已付款未发货订单可申请，同原因重放幂等，拒绝后可重新申请
@@ -142,6 +153,8 @@ public class RefundService {
         changed(refundMapper.review(refundVO.getId(), input.getVersion(), status, reason, operatorId));
         operation(refundVO.getId(), status, (input.getApproved() ? "模拟整单退款成功：" : "后台拒绝退款：") + reason, operatorId);
         orderService.operation(orderId, input.getApproved() ? "REFUND_SUCCESS" : "REFUND_REJECT", input.getApproved() ? "模拟整单退款成功" : "后台拒绝退款", operatorId);
+        notificationEventService.create(orderVO, input.getApproved() ? NotificationTypeEnum.REFUND_APPROVED : NotificationTypeEnum.REFUND_REJECTED,
+                "REFUND:" + refundVO.getId() + ":" + input.getVersion() + ":" + status);
         log.info("[售后退款处理]审核退款完成, orderId={}, refundId={}, status={}, operatorId={}", orderId, refundVO.getId(), status, operatorId);
     }
 

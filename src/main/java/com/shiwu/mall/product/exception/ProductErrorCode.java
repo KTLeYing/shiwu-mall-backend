@@ -27,7 +27,12 @@ public enum ProductErrorCode implements ErrorCode {
     PRODUCT_IN_USE(50013, "商品已被轮播图引用，请先解除关联"),
     INVENTORY_HELD(50014, "商品存在待处理订单预占库存，不能删除"),
     STOCK_LIMIT(50015, "可用与预占总库存超出允许范围，请调整库存"),
-    REFUNDABLE_ORDER_EXISTS(50016, "商品存在已支付未发货订单，请保留商品以处理售后");
+    REFUNDABLE_ORDER_EXISTS(50016, "商品存在已支付未发货订单，请保留商品以处理售后"),
+    SPECIFICATION_INVALID(50017, "规格定义或组合无效，请检查数量、重复值和售价库存"),
+    SKU_ID_INVALID(50018, "规格不属于当前商品或组合已改变，请刷新后新增组合"),
+    SKU_HELD(50019, "规格存在待支付订单预占，暂不能停用"),
+    SKU_COMBINATION_EXISTS(50020, "规格组合重复，请刷新后重试"),
+    BATCH_DUPLICATE(50021, "批量操作不能包含重复商品");
 
     private final int code;
 

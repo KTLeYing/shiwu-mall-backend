@@ -1,0 +1,21 @@
+# 统一使用 QQ 邮箱发送系统通知，收件邮箱不限服务商
+# 账号和授权码沿用 application-local.yml 或 SHIWU_SMTP_USERNAME/SHIWU_SMTP_PASSWORD
+spring:
+  mail:
+    host: smtp.qq.com
+    port: 465
+    default-encoding: UTF-8
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.ssl.enable: true
+      mail.smtp.ssl.checkserveridentity: true
+      mail.smtp.starttls.enable: false
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
+
+app:
+  notification:
+    enabled: ${SHIWU_NOTIFICATION_ENABLED:true}
+    worker-enabled: ${SHIWU_NOTIFICATION_WORKER_ENABLED:true}
+    from: ${SHIWU_NOTIFICATION_FROM:${spring.mail.username:}}

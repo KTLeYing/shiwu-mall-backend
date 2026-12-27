@@ -2,14 +2,18 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.shiwu.mall.member.mapper.MemberManagementMapper">
     <sql id="columns">
-        m.id, m.username, m.nickname, m.status, m.create_time AS createTime, m.update_time AS updateTime,
+        CASE WHEN m.email IS NULL OR m.email='' THEN '' ELSE CONCAT(LEFT(m.email,1),'***@',SUBSTRING(m.email,LOCATE('@',m.email)+1)) END AS emailMasked,
+        CASE WHEN m.phone IS NULL OR LENGTH(m.phone)&lt;7 THEN '' ELSE CONCAT(LEFT(m.phone,3),'****',RIGHT(m.phone,4)) END AS phoneMasked,
+        CASE m.gender WHEN 'MALE' THEN '男' WHEN 'FEMALE' THEN '女' WHEN 'UNDISCLOSED' THEN '保密' ELSE '' END AS genderDesc,
+        COALESCE(CAST(m.birthday AS CHAR(10)),'') AS birthday,
+        m.id, m.username, m.member_no AS memberNo, m.nickname, m.status, m.create_time AS createTime, m.update_time AS updateTime,
         (SELECT COUNT(*) FROM shiwu_order_info o WHERE o.member_id=m.id) AS orderCount,
         (SELECT COALESCE(SUM(o.pay_amount),0) FROM shiwu_order_info o WHERE o.member_id=m.id AND o.paid_time IS NOT NULL) AS paidAmount
     </sql>
     <sql id="where">
         <where>
             <if test="input.keyword != null and input.keyword != ''">
-                AND (LOCATE(#{input.keyword},m.username)&gt;0 OR LOCATE(#{input.keyword},m.nickname)&gt;0)
+                AND (LOCATE(#{input.keyword},m.username)&gt;0 OR LOCATE(#{input.keyword},m.nickname)&gt;0 OR LOCATE(#{input.keyword},m.member_no)&gt;0)
             </if>
             <if test="input.status != null">
                 AND m.status=#{input.status}

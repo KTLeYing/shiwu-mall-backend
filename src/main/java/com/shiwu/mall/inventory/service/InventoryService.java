@@ -1,13 +1,24 @@
 package com.shiwu.mall.inventory.service;
 
-import java.util.*;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 
 import com.shiwu.mall.admin.audit.annotation.AuditOperation;
-import com.shiwu.mall.admin.enums.*;
+import com.shiwu.mall.admin.enums.AdminAuditActionEnum;
+import com.shiwu.mall.admin.enums.AdminAuditTargetEnum;
+import com.shiwu.mall.admin.enums.AdminModuleEnum;
 import com.shiwu.mall.common.exception.BusinessException;
 import com.shiwu.mall.common.util.IdGenerator;
-import com.shiwu.mall.inventory.dto.request.*;
-import com.shiwu.mall.inventory.dto.vo.*;
+import com.shiwu.mall.inventory.dto.request.InventoryAdjustRequest;
+import com.shiwu.mall.inventory.dto.request.InventoryQueryRequest;
+import com.shiwu.mall.inventory.dto.vo.InventoryLogPageVO;
+import com.shiwu.mall.inventory.dto.vo.InventoryPageVO;
 import com.shiwu.mall.inventory.entity.InventoryReservation;
 import com.shiwu.mall.inventory.enums.InventoryActionEnum;
 import com.shiwu.mall.inventory.exception.InventoryErrorCode;
@@ -55,7 +66,7 @@ public class InventoryService {
         Map<String, ProductVO> products = new HashMap<>();
         for (String skuId : skuIds) {
             ProductVO productVO = inventoryMapper.snapshot(skuId);
-            if (productVO == null || !"ON_SALE".equals(productVO.getStatus()) || !visible.contains(productVO.getCategoryId())) {
+            if (productVO == null || !Integer.valueOf(1).equals(productVO.getSkuStatus()) || !"ON_SALE".equals(productVO.getStatus()) || !visible.contains(productVO.getCategoryId())) {
                 throw new BusinessException(OrderErrorCode.PRODUCT_UNAVAILABLE);
             }
             products.put(skuId, productVO);

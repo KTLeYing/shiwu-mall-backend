@@ -453,7 +453,7 @@ class AuthenticationIntegrationTests {
      * 创建仅测试使用的凭证 JSON
      */
     private String credentials(String username) throws JSONException {
-        return new JSONObject().put("username", username).put("password", "TestOnlyPassword!23").toString();
+        return new JSONObject().put("username", username).put("password", "TestOnlyPassword!23").put("email", "fixture@example.test").put("phone", "13800138000").put("gender", "UNDISCLOSED").put("birthday", "2000-01-01").toString();
     }
 
     /**

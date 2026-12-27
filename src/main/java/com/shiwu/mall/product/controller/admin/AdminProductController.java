@@ -9,6 +9,7 @@ import com.shiwu.mall.product.dto.vo.*;
 import com.shiwu.mall.product.entity.ProductImage;
 import com.shiwu.mall.product.service.ProductImageService;
 import com.shiwu.mall.product.service.ProductService;
+import com.shiwu.mall.product.service.ProductBatchService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -31,6 +32,17 @@ public class AdminProductController {
     private final ProductService productService;
 
     private final ProductImageService productImageService;
+    private final ProductBatchService productBatchService;
+
+    /**
+     * 批量修改商品状态并返回逐项处理结果
+     */
+    @PostMapping("/batch-status")
+    @PreAuthorize("hasAuthority('product:write')")
+    public ApiResponse<List<ProductBatchResultVO>> batchStatus(@Valid @RequestBody ProductBatchStatusRequest input,
+            @AuthenticationPrincipal SessionPrincipal principal, HttpServletRequest request) {
+        return ApiResponse.success(productBatchService.changeStatus(input, principal.getId()), RequestIdFilter.getRequestId(request));
+    }
 
     /**
      * 查询商品分类

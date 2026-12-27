@@ -65,9 +65,10 @@ public class AdminAuditLogService {
         }
         actions = actions.stream().filter(this::validAction).toList();
         String operatorUsername = request.getOperatorUsername() == null ? "" : request.getOperatorUsername().trim();
-        long total = adminDataMapper.countAuditLogs(module, actions, operatorUsername);
+        String uri = request.getUri() == null ? "" : request.getUri().trim();
+        long total = adminDataMapper.countAuditLogs(module, actions, operatorUsername, uri);
         int offset = (request.getPage() - 1) * request.getPageSize();
-        var records = adminDataMapper.selectAuditLogs(module, actions, operatorUsername, request.getPageSize(), offset);
+        var records = adminDataMapper.selectAuditLogs(module, actions, operatorUsername, uri, request.getPageSize(), offset);
         AuditLogPageVO pageVO = new AuditLogPageVO();
         pageVO.setPage(request.getPage());
         pageVO.setPageSize(request.getPageSize());

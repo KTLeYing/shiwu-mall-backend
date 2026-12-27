@@ -5,7 +5,10 @@ import java.time.LocalDateTime;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import com.shiwu.mall.order.dto.request.OrderQueryRequest;
-import com.shiwu.mall.order.dto.vo.*;
+import com.shiwu.mall.order.dto.vo.OrderExportRowVO;
+import com.shiwu.mall.order.dto.vo.OrderItemVO;
+import com.shiwu.mall.order.dto.vo.OrderOperationVO;
+import com.shiwu.mall.order.dto.vo.OrderVO;
 
 /**
  * order数据库访问与条件更新
@@ -32,6 +35,12 @@ public interface OrderMapper {
      * 查询记录数
      */
     long count(@Param("input") OrderQueryRequest input, @Param("owner") String owner);
+
+    /**
+     * 复用订单筛选条件读取非敏感导出投影
+     */
+    List<OrderExportRowVO> exportRows(@Param("input") OrderQueryRequest input, @Param("owner") String owner,
+            @Param("limit") int limit);
 
     /**
      * 写入订单地址金额快照

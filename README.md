@@ -12,6 +12,8 @@
 
 ## 启动
 
+QQ统一发件使用 `dev,qq-mail` 配置组合，账号与SMTP授权码写入忽略的 `application-local.yml` 或 `SHIWU_SMTP_USERNAME`、`SHIWU_SMTP_PASSWORD` 环境变量，收件邮箱不限QQ/163/Gmail等服务商。完整操作见[QQ统一发件接入说明](../shiwu-mall-docs/运营营销模块/QQ统一发件接入说明.md)
+
 先准备 MySQL 8 数据库和 Redis，在目标数据库中依次手动执行以下脚本，再启动应用：
 
 1. [authentication_schema.sql](src/main/resources/db/authentication_schema.sql)：创建七张登录鉴权表

@@ -3,6 +3,7 @@ package com.shiwu.mall.order.service;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Objects;
+
 import com.shiwu.mall.admin.audit.annotation.AuditOperation;
 import com.shiwu.mall.admin.enums.AdminAuditActionEnum;
 import com.shiwu.mall.admin.enums.AdminAuditTargetEnum;
@@ -10,14 +11,17 @@ import com.shiwu.mall.admin.enums.AdminModuleEnum;
 import com.shiwu.mall.common.exception.BusinessException;
 import com.shiwu.mall.coupon.service.CouponService;
 import com.shiwu.mall.inventory.service.InventoryService;
+import com.shiwu.mall.notification.enums.NotificationTypeEnum;
+import com.shiwu.mall.notification.service.NotificationEventService;
 import com.shiwu.mall.order.dto.request.OrderShipRequest;
 import com.shiwu.mall.order.dto.vo.OrderVO;
 import com.shiwu.mall.order.enums.OrderStatusEnum;
 import com.shiwu.mall.order.exception.OrderErrorCode;
 import com.shiwu.mall.order.mapper.OrderMapper;
-import com.shiwu.mall.refund.mapper.RefundMapper;
 import com.shiwu.mall.refund.dto.vo.RefundVO;
 import com.shiwu.mall.refund.exception.RefundErrorCode;
+import com.shiwu.mall.refund.mapper.RefundMapper;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -36,6 +40,7 @@ public class OrderLifecycleService {
     private final InventoryService inventoryService;
     private final CouponService couponService;
     private final RefundMapper refundMapper;
+    private final NotificationEventService notificationEventService;
 
     /**
      * 已发货或完成订单仅允许相同物流原样重放
@@ -63,6 +68,7 @@ public class OrderLifecycleService {
         orderService.transition(orderVO, OrderStatusEnum.PENDING_SHIPMENT, OrderStatusEnum.SHIPPED, operatorId);
         orderMapper.markShipped(orderVO.getId(), input.getCarrier(), input.getTrackingNo(), LocalDateTime.now(ZoneOffset.UTC), operatorId);
         orderService.operation(orderVO.getId(), "SHIP", "订单发货", operatorId);
+        notificationEventService.create(orderVO, NotificationTypeEnum.SHIPMENT, "SHIPMENT:" + orderVO.getId());
         log.info("[订单履约处理]订单发货完成, orderId={}, operatorId={}", orderVO.getId(), operatorId);
     }
 

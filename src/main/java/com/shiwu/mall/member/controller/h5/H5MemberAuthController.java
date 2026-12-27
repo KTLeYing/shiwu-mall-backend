@@ -12,13 +12,18 @@ import com.shiwu.mall.member.dto.request.RegisterRequest;
 import com.shiwu.mall.member.dto.vo.MemberMeVO;
 import com.shiwu.mall.member.exception.MemberErrorCode;
 import com.shiwu.mall.member.service.MemberAccountService;
+import com.shiwu.mall.member.service.MemberProfileService;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 /**
  * 提供会员注册登录及当前身份接口
@@ -31,6 +36,8 @@ public class H5MemberAuthController {
     private final LoginFlow loginFlow;
 
     private final MemberAccountService memberAccountService;
+
+    private final MemberProfileService memberProfileService;
 
     /**
      * 创建当前会员端匿名会话令牌
@@ -78,13 +85,9 @@ public class H5MemberAuthController {
     }
 
     /**
-     * 转换为不含内部版本的公开会员信息
+     * 读取数据库当前资料而非会话中的登录昵称快照
      */
     private MemberMeVO meData(SessionPrincipal principal) {
-        MemberMeVO memberMeVO = new MemberMeVO();
-        memberMeVO.setId(principal.getId());
-        memberMeVO.setUsername(principal.getUsername());
-        memberMeVO.setNickname(principal.getDisplayName());
-        return memberMeVO;
+        return memberProfileService.getCurrent(principal.getId());
     }
 }

@@ -4,9 +4,17 @@ import java.util.List;
 import com.shiwu.mall.common.response.ApiResponse;
 import com.shiwu.mall.common.security.SessionPrincipal;
 import com.shiwu.mall.common.web.RequestIdFilter;
-import com.shiwu.mall.order.dto.request.*;
-import com.shiwu.mall.order.dto.vo.*;
+import com.shiwu.mall.order.dto.request.OrderCheckoutRequest;
+import com.shiwu.mall.order.dto.request.OrderIdRequest;
+import com.shiwu.mall.order.dto.request.OrderQueryRequest;
+import com.shiwu.mall.order.dto.request.OrderRebuyRequest;
+import com.shiwu.mall.order.dto.vo.OrderOptionVO;
+import com.shiwu.mall.order.dto.vo.OrderPageVO;
+import com.shiwu.mall.order.dto.vo.OrderPreviewVO;
+import com.shiwu.mall.order.dto.vo.OrderRebuyItemVO;
+import com.shiwu.mall.order.dto.vo.OrderVO;
 import com.shiwu.mall.order.service.OrderService;
+import com.shiwu.mall.order.service.OrderRebuyService;
 import com.shiwu.mall.order.service.OrderLifecycleService;
 import com.shiwu.mall.product.entity.ProductImage;
 import jakarta.servlet.http.HttpServletRequest;
@@ -15,9 +23,13 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 /**
  * 当前会员查询和操作订单
@@ -29,6 +41,16 @@ public class H5OrderController {
 
     private final OrderService orderService;
     private final OrderLifecycleService orderLifecycleService;
+    private final OrderRebuyService orderRebuyService;
+
+    /**
+     * 将本人订单的原规格与数量重新加入购物车
+     */
+    @PostMapping("/rebuy")
+    public ApiResponse<List<OrderRebuyItemVO>> rebuy(@Valid @RequestBody OrderRebuyRequest input,
+            @AuthenticationPrincipal SessionPrincipal principal, HttpServletRequest request) {
+        return ApiResponse.success(orderRebuyService.rebuy(principal.getId(), input), RequestIdFilter.getRequestId(request));
+    }
 
     /**
      * 查询订单状态选项

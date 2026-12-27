@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shiwu.mall.notification.mapper.NotificationMapper">
+    <select id="messageId" resultType="long">SELECT id FROM shiwu_notification_message WHERE event_key=#{eventKey}</select>
+    <insert id="insertMessage">
+        INSERT INTO shiwu_notification_message(id,member_id,event_key,type,title,content,order_id,order_no,create_by,update_by)
+        VALUES(#{id},#{memberId},#{eventKey},#{type},#{title},#{content},#{orderId},#{orderNo},'SYSTEM','SYSTEM')
+    </insert>
+    <insert id="insertDelivery">
+        INSERT INTO shiwu_notification_delivery(id,message_id,recipient,status,create_by,update_by)
+        VALUES(#{id},#{messageId},#{recipient},#{status},'SYSTEM','SYSTEM')
+    </insert>
+    <sql id="memberWhere">WHERE member_id=#{memberId}<if test="input.unreadOnly == true"> AND read_time IS NULL</if></sql>
+    <select id="memberPage" resultType="com.shiwu.mall.notification.dto.vo.NotificationVO">
+        SELECT id,type,title,content,order_id,order_no,CASE WHEN read_time IS NULL THEN FALSE ELSE TRUE END AS `read`,create_time,update_time
+        FROM shiwu_notification_message <include refid="memberWhere"/>
+        ORDER BY create_time DESC,id DESC LIMIT #{input.pageSize} OFFSET #{offset}
+    </select>
+    <select id="memberCount" resultType="long">SELECT COUNT(*) FROM shiwu_notification_message <include refid="memberWhere"/></select>
+    <select id="unreadCount" resultType="long">SELECT COUNT(*) FROM shiwu_notification_message WHERE member_id=#{memberId} AND read_time IS NULL</select>
+    <select id="ownedCount" resultType="int">SELECT COUNT(*) FROM shiwu_notification_message WHERE id=#{id} AND member_id=#{memberId}</select>
+    <update id="markRead">UPDATE shiwu_notification_message SET read_time=CURRENT_TIMESTAMP,update_time=CURRENT_TIMESTAMP,update_by=#{memberId} WHERE id=#{id} AND member_id=#{memberId} AND read_time IS NULL</update>
+    <update id="markAllRead">UPDATE shiwu_notification_message SET read_time=CURRENT_TIMESTAMP,update_time=CURRENT_TIMESTAMP,update_by=#{memberId} WHERE member_id=#{memberId} AND read_time IS NULL</update>
+    <sql id="adminWhere">
+        <where>
+            <if test="input.type != null and input.type != ''">AND m.type=#{input.type}</if>
+            <if test="input.deliveryStatus != null and input.deliveryStatus != ''">AND d.status=#{input.deliveryStatus}</if>
+            <if test="input.orderNo != null and input.orderNo != ''">AND LOCATE(#{input.orderNo},m.order_no)&gt;0</if>
+        </where>
+    </sql>
+    <select id="adminPage" resultType="com.shiwu.mall.notification.dto.vo.AdminNotificationVO">
+        SELECT d.id,d.id AS deliveryId,m.id AS messageId,m.type,m.title,m.order_id,m.order_no,
+        CASE WHEN d.recipient IS NULL OR d.recipient='' THEN '' ELSE CONCAT(LEFT(d.recipient,1),'***@',SUBSTRING(d.recipient,LOCATE('@',d.recipient)+1)) END AS emailMasked,
+        d.status AS deliveryStatus,d.attempts,d.last_error,d.next_attempt_time,d.create_time,d.update_time
+        FROM shiwu_notification_delivery d JOIN shiwu_notification_message m ON m.id=d.message_id
+        <include refid="adminWhere"/> ORDER BY d.create_time DESC,d.id DESC LIMIT #{input.pageSize} OFFSET #{offset}
+    </select>
+    <select id="adminCount" resultType="long">SELECT COUNT(*) FROM shiwu_notification_delivery d JOIN shiwu_notification_message m ON m.id=d.message_id <include refid="adminWhere"/></select>
+    <update id="retry">UPDATE shiwu_notification_delivery SET status='PENDING',attempts=0,next_attempt_time=CURRENT_TIMESTAMP,lease_token=NULL,lease_until=NULL,last_error='',update_time=CURRENT_TIMESTAMP,update_by=#{operatorId} WHERE id=#{id} AND status='FAILED'</update>
+    <select id="dueIds" resultType="string">
+        SELECT id FROM shiwu_notification_delivery WHERE (status='PENDING' AND next_attempt_time &lt;=#{now}) OR (status='SENDING' AND lease_until &lt;=#{now})
+        ORDER BY next_attempt_time,id LIMIT #{limit}
+    </select>
+    <update id="claim">
+        UPDATE shiwu_notification_delivery SET status='SENDING',lease_token=#{token},lease_until=#{until},attempts=COALESCE(attempts,0)+1,update_time=CURRENT_TIMESTAMP,update_by='SYSTEM'
+        WHERE id=#{id} AND ((status='PENDING' AND next_attempt_time &lt;=#{now}) OR (status='SENDING' AND lease_until &lt;=#{now}))
+    </update>
+    <select id="claimed" resultType="com.shiwu.mall.notification.entity.NotificationDelivery" useCache="false" flushCache="true">
+        SELECT d.id,d.recipient,d.attempts,m.member_id,m.title,m.content FROM shiwu_notification_delivery d JOIN shiwu_notification_message m ON m.id=d.message_id
+        WHERE d.id=#{id} AND d.status='SENDING' AND d.lease_token=#{token}
+    </select>
+    <update id="complete">
+        UPDATE shiwu_notification_delivery SET status=#{status},last_error=#{error},next_attempt_time=#{next},lease_token=NULL,lease_until=NULL,update_time=CURRENT_TIMESTAMP,update_by='SYSTEM'
+        WHERE id=#{id} AND status='SENDING' AND lease_token=#{token}
+    </update>
+</mapper>

@@ -62,6 +62,9 @@
     </insert>
     <sql id="where">
         <where>
+            <if test="input.lowStockOnly != null and input.lowStockOnly">
+                COALESCE(s.status,1)=1 AND w.enabled=1 AND s.stock&lt;=w.threshold AND
+            </if>
             <if test="input.keyword != null and input.keyword != ''">
                 LOCATE(#{input.keyword}, p.name)&gt;0 AND
             </if>
@@ -72,14 +75,18 @@
         </where>
     </sql>
     <select id="page" resultType="com.shiwu.mall.inventory.dto.vo.InventoryVO">
-        SELECT s.id AS skuId, s.product_id AS productId, p.name, s.stock, COALESCE(s.reserved_stock, 0) AS
-        reservedStock, s.create_time AS createTime, s.update_time AS updateTime FROM shiwu_product_sku s JOIN
-        shiwu_product_item p ON p.id=s.product_id
+        SELECT s.id AS skuId, s.product_id AS productId, p.name, s.name AS skuName, s.stock, COALESCE(s.reserved_stock, 0) AS
+        reservedStock, COALESCE(w.threshold,0) AS warningThreshold, COALESCE(w.enabled,0) AS warningEnabled,
+        COALESCE(w.version,0) AS warningVersion,
+        CASE WHEN COALESCE(s.status,1)=1 AND w.enabled=1 AND s.stock&lt;=w.threshold THEN TRUE ELSE FALSE END AS lowStock,
+        s.create_time AS createTime, s.update_time AS updateTime FROM shiwu_product_sku s JOIN
+        shiwu_product_item p ON p.id=s.product_id LEFT JOIN shiwu_inventory_warning w ON w.sku_id=s.id
         <include refid="where"/>
         ORDER BY s.id DESC LIMIT #{input.pageSize} OFFSET #{offset}
     </select>
     <select id="count" resultType="long">
         SELECT COUNT(*) FROM shiwu_product_sku s JOIN shiwu_product_item p ON p.id=s.product_id
+        LEFT JOIN shiwu_inventory_warning w ON w.sku_id=s.id
         <include refid="where"/>
     </select>
     <sql id="logWhere">
@@ -100,7 +107,7 @@
         <include refid="logWhere"/>
     </select>
     <select id="snapshot" resultType="com.shiwu.mall.product.dto.vo.ProductVO">
-        SELECT p.id, p.category_id AS categoryId, p.name, p.status, s.id AS skuId, s.price, s.stock, g.image_id AS
+        SELECT p.id, p.category_id AS categoryId, p.name, p.status, s.name AS skuName, COALESCE(s.status,1) AS skuStatus, s.id AS skuId, s.price, s.stock, g.image_id AS
         coverId FROM shiwu_product_item p JOIN shiwu_product_sku s ON s.product_id=p.id LEFT JOIN shiwu_product_gallery
         g ON g.product_id=p.id AND g.sort_order=0 WHERE s.id=#{skuId} FOR UPDATE
     </select>

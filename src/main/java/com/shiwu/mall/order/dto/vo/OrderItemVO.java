@@ -6,7 +6,7 @@ import java.time.LocalDateTime;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.*;
+
 
 /**
  * OrderItemVO业务数据
@@ -28,6 +28,11 @@ public class OrderItemVO {
      * 规格标识，以字符串返回
      */
     private String skuId;
+
+    /**
+     * 规格展示名称，订单返回下单时的快照
+     */
+    private String skuName;
 
     /**
      * 商品名称快照

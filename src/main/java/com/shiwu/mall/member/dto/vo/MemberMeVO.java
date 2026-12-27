@@ -22,4 +22,19 @@ public class MemberMeVO {
      * 当前会员展示昵称
      */
     private String nickname;
+
+    /**
+     * 固定会员展示编号，不包含内部主键
+     */
+    private String memberNo;
+
+    /**
+     * 本人头像访问地址，无头像时为空字符串
+     */
+    private String avatarUrl;
+
+    /**
+     * 资料并发版本
+     */
+    private Integer profileVersion;
 }

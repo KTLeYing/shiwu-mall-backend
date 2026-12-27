@@ -5,6 +5,14 @@ CREATE TABLE `shiwu_member_user` (
   `username` varchar(32) DEFAULT '' COMMENT '会员用户名',
   `password_hash` varchar(128) DEFAULT '' COMMENT '密码摘要',
   `nickname` varchar(64) DEFAULT '' COMMENT '会员昵称',
+  `member_no` varchar(32) DEFAULT NULL COMMENT '不可变随机会员展示编号',
+  `profile_version` int DEFAULT 0 COMMENT '资料并发版本',
+  `email` varchar(256) DEFAULT NULL COMMENT '通知邮箱',
+  `phone` varchar(32) DEFAULT NULL COMMENT '大陆手机号',
+  `gender` varchar(16) DEFAULT NULL COMMENT '性别，MALE男 FEMALE女 UNDISCLOSED保密',
+  `birthday` date DEFAULT NULL COMMENT '会员生日',
+  `email_notification_enabled` tinyint DEFAULT 1 COMMENT '邮件通知开关，1开启0关闭',
+  `contact_version` int DEFAULT 0 COMMENT '联系资料并发版本',
   `status` tinyint DEFAULT 1 COMMENT '账号状态，1：启用，0：禁用',
   `auth_version` bigint DEFAULT 0 COMMENT '认证版本号',
   `create_time` timestamp DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
@@ -12,8 +20,22 @@ CREATE TABLE `shiwu_member_user` (
   `create_by` varchar(64) DEFAULT '' COMMENT '创建人',
   `update_by` varchar(64) DEFAULT '' COMMENT '更新人',
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_username` (`username`)
+  UNIQUE KEY `uk_username` (`username`),
+  UNIQUE KEY `uk_member_no` (`member_no`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='拾物商城系统-会员模块-会员账号表';
+
+CREATE TABLE IF NOT EXISTS `shiwu_member_avatar` (
+  `id` bigint NOT NULL COMMENT '主键ID',
+  `member_id` bigint DEFAULT NULL COMMENT '会员ID',
+  `content_type` varchar(32) DEFAULT '' COMMENT '真实图片类型',
+  `content` mediumblob DEFAULT NULL COMMENT '安全重编码后的当前头像内容',
+  `create_time` timestamp DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `update_time` timestamp DEFAULT CURRENT_TIMESTAMP COMMENT '更新时间',
+  `create_by` varchar(64) DEFAULT '' COMMENT '创建人',
+  `update_by` varchar(64) DEFAULT '' COMMENT '更新人',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_member_id` (`member_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='拾物商城系统-会员模块-会员头像表';
 
 CREATE TABLE `shiwu_admin_user` (
   `id` bigint NOT NULL COMMENT '主键ID',

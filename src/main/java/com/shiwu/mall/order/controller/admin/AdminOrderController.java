@@ -4,9 +4,14 @@ import java.util.List;
 import com.shiwu.mall.common.response.ApiResponse;
 import com.shiwu.mall.common.security.SessionPrincipal;
 import com.shiwu.mall.common.web.RequestIdFilter;
-import com.shiwu.mall.order.dto.request.*;
-import com.shiwu.mall.order.dto.vo.*;
+import com.shiwu.mall.order.dto.request.OrderQueryRequest;
+import com.shiwu.mall.order.dto.request.OrderShipRequest;
+import com.shiwu.mall.order.dto.vo.OrderExportVO;
+import com.shiwu.mall.order.dto.vo.OrderOptionVO;
+import com.shiwu.mall.order.dto.vo.OrderPageVO;
+import com.shiwu.mall.order.dto.vo.OrderVO;
 import com.shiwu.mall.order.service.OrderService;
+import com.shiwu.mall.order.service.OrderExportService;
 import com.shiwu.mall.order.service.OrderLifecycleService;
 import com.shiwu.mall.product.entity.ProductImage;
 import jakarta.servlet.http.HttpServletRequest;
@@ -17,7 +22,12 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 /**
  * 后台按权限查询和操作订单
@@ -30,6 +40,16 @@ public class AdminOrderController {
 
     private final OrderService orderService;
     private final OrderLifecycleService orderLifecycleService;
+    private final OrderExportService orderExportService;
+
+    /**
+     * 同时持有读取与导出权限的管理员下载筛选订单
+     */
+    @GetMapping("/export")
+    @PreAuthorize("hasAuthority('order:read') and hasAuthority('order:export')")
+    public ApiResponse<OrderExportVO> export(OrderQueryRequest input, HttpServletRequest request) {
+        return ApiResponse.success(orderExportService.export(input), RequestIdFilter.getRequestId(request));
+    }
 
     /**
      * 查询订单状态选项

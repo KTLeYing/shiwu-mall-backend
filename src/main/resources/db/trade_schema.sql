@@ -39,6 +39,7 @@ CREATE TABLE IF NOT EXISTS `shiwu_order_item` (
   `order_id` bigint DEFAULT 0 COMMENT '关联标识',
   `product_id` bigint DEFAULT 0 COMMENT '关联标识',
   `sku_id` bigint DEFAULT 0 COMMENT '关联标识',
+  `sku_name` varchar(128) DEFAULT '默认规格' COMMENT '下单规格名称快照',
   `image_id` bigint DEFAULT 0 COMMENT '关联标识',
   `name` varchar(128) DEFAULT '' COMMENT '商品名称快照',
   `price` bigint DEFAULT 0 COMMENT '单价，单位分',

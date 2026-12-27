@@ -42,4 +42,9 @@ public class InventoryQueryRequest {
     @Pattern(regexp = "^$|[1-9][0-9]{0,18}")
     private String skuId = "";
 
+    /**
+     * 是否只查询低库存的启用规格
+     */
+    private Boolean lowStockOnly = false;
+
 }

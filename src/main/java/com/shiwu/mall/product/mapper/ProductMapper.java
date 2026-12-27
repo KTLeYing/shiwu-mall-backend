@@ -1,8 +1,16 @@
 package com.shiwu.mall.product.mapper;
 
 import java.util.List;
-import com.shiwu.mall.product.dto.request.*;
-import com.shiwu.mall.product.dto.vo.*;
+import com.shiwu.mall.product.dto.request.BannerSaveRequest;
+import com.shiwu.mall.product.dto.request.CategorySaveRequest;
+import com.shiwu.mall.product.dto.request.ProductQueryRequest;
+import com.shiwu.mall.product.dto.request.ProductSaveRequest;
+import com.shiwu.mall.product.dto.request.ProductStatusRequest;
+import com.shiwu.mall.product.dto.request.ResourceDeleteRequest;
+import com.shiwu.mall.product.dto.vo.BannerVO;
+import com.shiwu.mall.product.dto.vo.CategoryVO;
+import com.shiwu.mall.product.dto.vo.ImageVO;
+import com.shiwu.mall.product.dto.vo.ProductVO;
 import com.shiwu.mall.product.entity.ProductImage;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -79,17 +87,6 @@ public interface ProductMapper {
      * 按版本更新商品
      */
     int updateProduct(@Param("input") ProductSaveRequest input, @Param("operator") String operator);
-
-    /**
-     * 写入默认 SKU
-     */
-    int insertSku(@Param("id") long id, @Param("productId") String productId,
-            @Param("input") ProductSaveRequest input, @Param("operator") String operator);
-
-    /**
-     * 更新默认 SKU 价格和库存
-     */
-    int updateSku(@Param("productId") String productId, @Param("input") ProductSaveRequest input, @Param("operator") String operator);
 
     /**
      * 按版本修改商品状态

@@ -20,6 +20,8 @@ public enum AdminAuditTargetEnum {
 
     PRODUCT("PRODUCT", "商品"),
 
+    REVIEW("REVIEW", "商品评价"),
+
     PRODUCT_CATEGORY("PRODUCT_CATEGORY", "商品分类"),
 
     PRODUCT_BANNER("PRODUCT_BANNER", "首页轮播图"),
@@ -33,6 +35,8 @@ public enum AdminAuditTargetEnum {
     COUPON_TEMPLATE("COUPON_TEMPLATE", "优惠券模板"),
 
     COUPON_MEMBER("COUPON_MEMBER", "会员优惠券"),
+
+    NOTIFICATION("NOTIFICATION", "消息通知"),
 
     MEMBER("MEMBER", "会员");
 

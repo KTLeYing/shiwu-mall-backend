@@ -2,7 +2,13 @@ package com.shiwu.mall.product.dto.request;
 
 import java.util.List;
 
-import jakarta.validation.constraints.*;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 /**
@@ -47,7 +53,6 @@ public class ProductSaveRequest {
     /**
      * 默认 SKU 售价，单位分
      */
-    @NotNull(message = "售价必填")
     @Min(1)
     @Max(1000000000)
     private Integer price;
@@ -55,10 +60,25 @@ public class ProductSaveRequest {
     /**
      * 默认 SKU 可用库存
      */
-    @NotNull
     @Min(0)
     @Max(1000000000)
     private Integer stock = 0;
+
+    /**
+     * 有序规格维度，省略时兼容原单规格请求
+     */
+    private List<ProductSpecificationRequest> specifications;
+
+    /**
+     * 独立规格组合，省略时使用原售价和库存
+     */
+    private List<ProductSkuRequest> skus;
+
+    /**
+     * 服务层归一化后的规格定义
+     */
+    @JsonIgnore
+    private String specificationsJson;
 
     /**
      * 商品状态编码，由后端枚举维护

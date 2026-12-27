@@ -15,7 +15,8 @@ public enum InventoryErrorCode implements ErrorCode {
     STOCK_INSUFFICIENT(63001, "商品库存不足"),
     ADJUST_INVALID(63002, "库存调整参数无效"),
     STOCK_LIMIT(63003, "库存调整后超出允许范围"),
-    STATE_CONFLICT(63004, "库存预占状态不允许此操作");
+    STATE_CONFLICT(63004, "库存预占状态不允许此操作"),
+    WARNING_VERSION_CONFLICT(63005, "预警配置已更新，请刷新后重试");
 
     private final int code;
 

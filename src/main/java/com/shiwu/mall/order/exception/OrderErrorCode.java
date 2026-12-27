@@ -21,7 +21,8 @@ public enum OrderErrorCode implements ErrorCode {
     MEMBER_NOT_FOUND(62007, "会员不存在"),
     ADDRESS_CHANGED(62008, "收货地址已变化，请重新确认"),
     LOGISTICS_INVALID(62009, "请填写有效的物流公司和运单号"),
-    LOGISTICS_CONFLICT(62010, "订单已发货，物流信息不一致");
+    LOGISTICS_CONFLICT(62010, "订单已发货，物流信息不一致"),
+    EXPORT_LIMIT(62011, "导出订单不能超过5000条，请缩小筛选范围");
 
     private final int code;
 

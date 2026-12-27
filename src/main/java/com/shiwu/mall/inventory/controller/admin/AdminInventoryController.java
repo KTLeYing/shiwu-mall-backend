@@ -6,6 +6,7 @@ import com.shiwu.mall.common.web.RequestIdFilter;
 import com.shiwu.mall.inventory.dto.request.*;
 import com.shiwu.mall.inventory.dto.vo.*;
 import com.shiwu.mall.inventory.service.InventoryService;
+import com.shiwu.mall.inventory.service.InventoryWarningService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -22,6 +23,18 @@ import org.springframework.web.bind.annotation.*;
 public class AdminInventoryController {
 
     private final InventoryService inventoryService;
+    private final InventoryWarningService inventoryWarningService;
+
+    /**
+     * 按版本保存库存预警配置
+     */
+    @PostMapping("/warning/save")
+    @PreAuthorize("hasAuthority('inventory:warning')")
+    public ApiResponse<Void> saveWarning(@Valid @RequestBody InventoryWarningRequest input,
+            @AuthenticationPrincipal SessionPrincipal principal, HttpServletRequest request) {
+        inventoryWarningService.save(input, principal.getId());
+        return ApiResponse.success(null, RequestIdFilter.getRequestId(request));
+    }
 
     /**
      * 查询库存分页

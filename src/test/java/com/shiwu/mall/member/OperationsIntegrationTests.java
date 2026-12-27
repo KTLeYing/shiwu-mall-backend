@@ -241,7 +241,7 @@ class OperationsIntegrationTests {
         assertThatThrownBy(() -> adminMemberController.detail(memberId, request)).isInstanceOf(AccessDeniedException.class);
         authenticate("workbench:read");
         assertThat(adminReportController.dashboard("7", request).getCode()).isZero();
-        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM shiwu_admin_menu WHERE route_name='members' AND parent_id=10001", Long.class)).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM shiwu_admin_menu m JOIN shiwu_admin_menu p ON p.id=m.parent_id WHERE m.route_name='members' AND p.route_name='member-group'", Long.class)).isEqualTo(1);
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM shiwu_admin_role_permission WHERE role_id=3 AND permission_id IN (6401,6402)", Long.class)).isEqualTo(2);
     }
 

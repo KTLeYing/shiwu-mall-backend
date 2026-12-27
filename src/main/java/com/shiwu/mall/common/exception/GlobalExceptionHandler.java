@@ -98,7 +98,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         List<FieldViolationVO> fieldViolationVOs = exception.getBindingResult().getAllErrors().stream()
                 .map(error -> {
                     String field = error instanceof FieldError fieldError ? fieldError.getField() : "request";
-                    String message = error.getDefaultMessage() == null ? "参数不合法" : error.getDefaultMessage();
+                    String message = error instanceof FieldError fieldError && fieldError.isBindingFailure()
+                            ? "参数格式无效" : error.getDefaultMessage() == null ? "参数不合法" : error.getDefaultMessage();
                     return new FieldViolationVO(field, message);
                 }).toList();
         return validationResponse(fieldViolationVOs, headers, request);

@@ -3,14 +3,18 @@
 <mapper namespace="com.shiwu.mall.product.mapper.ProductMapper">
     <sql id="productColumns">
         p.id, p.category_id AS categoryId, c.name AS categoryName, p.name, p.subtitle, p.description,
-        p.status, p.recommended, p.sort_order AS sortOrder, p.version,
+        p.specifications_json AS specificationsJson, p.status, p.recommended, p.sort_order AS sortOrder, p.version,
         p.create_time AS createTime, p.update_time AS updateTime,
-        s.id AS skuId, s.price, s.stock, g.image_id AS coverId
+        s.id AS skuId, s.price, s.maxPrice, LEAST(COALESCE(s.totalStock,0),2147483647) AS stock, COALESCE(s.totalStock,0) AS totalStock, g.image_id AS coverId
     </sql>
 
     <sql id="productJoin">
         FROM shiwu_product_item p
-        JOIN shiwu_product_sku s ON s.product_id = p.id
+        LEFT JOIN (
+            SELECT product_id, MIN(id) AS id, MIN(price) AS price, MAX(price) AS maxPrice,
+            SUM(CAST(stock AS DECIMAL(20,0))) AS totalStock
+            FROM shiwu_product_sku WHERE COALESCE(status,1)=1 GROUP BY product_id
+        ) s ON s.product_id = p.id
         JOIN shiwu_product_category c ON c.id = p.category_id
         LEFT JOIN shiwu_product_gallery g ON g.product_id = p.id AND g.sort_order = 0
     </sql>
@@ -90,26 +94,16 @@
     </select>
 
     <insert id="insertProduct">
-        INSERT INTO shiwu_product_item (id,category_id,name,subtitle,description,status,recommended,sort_order,version,create_by,update_by)
-        VALUES (#{id},#{input.categoryId},#{input.name},#{input.subtitle},#{input.description},#{input.status},
+        INSERT INTO shiwu_product_item (id,category_id,name,subtitle,description,specifications_json,status,recommended,sort_order,version,create_by,update_by)
+        VALUES (#{id},#{input.categoryId},#{input.name},#{input.subtitle},#{input.description},#{input.specificationsJson},#{input.status},
         #{input.recommended},#{input.sortOrder},0,#{operator},#{operator})
     </insert>
 
     <update id="updateProduct">
         UPDATE shiwu_product_item SET category_id=#{input.categoryId},name=#{input.name},subtitle=#{input.subtitle},
-        description=#{input.description},status=#{input.status},recommended=#{input.recommended},sort_order=#{input.sortOrder},
+        description=#{input.description},specifications_json=#{input.specificationsJson},status=#{input.status},recommended=#{input.recommended},sort_order=#{input.sortOrder},
         version=version+1,update_time=CURRENT_TIMESTAMP,update_by=#{operator}
         WHERE id=#{input.id} AND version=#{input.version}
-    </update>
-
-    <insert id="insertSku">
-        INSERT INTO shiwu_product_sku (id,product_id,name,price,stock,create_by,update_by)
-        VALUES (#{id},#{productId},'默认规格',#{input.price},#{input.stock},#{operator},#{operator})
-    </insert>
-
-    <update id="updateSku">
-        UPDATE shiwu_product_sku SET price=#{input.price},stock=#{input.stock},update_time=CURRENT_TIMESTAMP,update_by=#{operator}
-        WHERE product_id=#{productId} AND CAST(#{input.stock} AS DECIMAL(20,0))+COALESCE(reserved_stock,0)&lt;=2147483647
     </update>
 
     <update id="changeStatus">

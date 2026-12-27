@@ -107,7 +107,10 @@ public class HttpAccessLogFilter extends OncePerRequestFilter {
         response.flushWriter();
         state.responseLogged = true;
         String responseBody;
-        if (state.request.isAsyncStarted()) {
+        if ("GET".equals(state.method)
+                && (state.request.getContextPath() + "/api/admin/order/export").equals(state.path)) {
+            responseBody = "[订单导出响应正文已省略]";
+        } else if (state.request.isAsyncStarted()) {
             responseBody = "[异步响应正文已省略]";
         } else {
             responseBody = httpLogSanitizer.sanitizeBody(response.getCapturedBody(),

@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shiwu.mall.review.mapper.ReviewMapper">
+    <sql id="publicColumns">
+        id,product_id AS productId,product_name AS productName,sku_name AS skuName,rating,content,nickname,
+        reply,reply_time AS replyTime,create_time AS createTime,update_time AS updateTime
+    </sql>
+    <sql id="ownColumns">
+        <include refid="publicColumns"/>,order_id AS orderId,order_item_id AS orderItemId,status,version
+    </sql>
+    <sql id="filter">
+        <where>
+            <if test="input.status != null and input.status != ''">status=#{input.status} AND</if>
+            <if test="input.keyword != null and input.keyword != ''">
+                (LOCATE(#{input.keyword},product_name)&gt;0 OR LOCATE(#{input.keyword},content)&gt;0) AND
+            </if>
+            1=1
+        </where>
+    </sql>
+    <select id="byItem" resultType="com.shiwu.mall.review.entity.ReviewRecord" useCache="false">
+        SELECT <include refid="ownColumns"/>,member_id AS memberId,moderation_reason AS moderationReason
+        FROM shiwu_review_record WHERE order_item_id=#{orderItemId}
+    </select>
+    <select id="locked" resultType="com.shiwu.mall.review.entity.ReviewRecord" useCache="false">
+        SELECT <include refid="ownColumns"/>,member_id AS memberId,moderation_reason AS moderationReason
+        FROM shiwu_review_record WHERE id=#{id} FOR UPDATE
+    </select>
+    <insert id="insert">
+        INSERT INTO shiwu_review_record(id,member_id,order_id,order_item_id,product_id,product_name,sku_name,
+            nickname,rating,content,status,version,create_by,update_by)
+        VALUES(#{item.id},#{item.memberId},#{item.orderId},#{item.orderItemId},#{item.productId},#{item.productName},
+            #{item.skuName},#{item.nickname},#{item.rating},#{item.content},'VISIBLE',0,#{item.memberId},#{item.memberId})
+    </insert>
+    <select id="mine" resultType="com.shiwu.mall.review.dto.vo.ReviewVO">
+        SELECT <include refid="ownColumns"/> FROM shiwu_review_record WHERE member_id=#{memberId}
+        ORDER BY create_time DESC,id DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="mineCount" resultType="long">
+        SELECT COUNT(*) FROM shiwu_review_record WHERE member_id=#{memberId}
+    </select>
+    <select id="publicPage" resultType="com.shiwu.mall.review.dto.vo.PublicReviewVO" useCache="false">
+        SELECT <include refid="publicColumns"/> FROM shiwu_review_record WHERE product_id=#{productId} AND status='VISIBLE'
+        ORDER BY create_time DESC,id DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="publicCount" resultType="long" useCache="false">
+        SELECT COUNT(*) FROM shiwu_review_record WHERE product_id=#{productId} AND status='VISIBLE'
+    </select>
+    <select id="average" resultType="double" useCache="false">
+        SELECT COALESCE(AVG(rating),0) FROM shiwu_review_record WHERE product_id=#{productId} AND status='VISIBLE'
+    </select>
+    <select id="page" resultType="com.shiwu.mall.review.dto.vo.AdminReviewVO">
+        SELECT <include refid="ownColumns"/>,member_id AS memberId FROM shiwu_review_record
+        <include refid="filter"/>
+        ORDER BY create_time DESC,id DESC LIMIT #{input.pageSize} OFFSET #{offset}
+    </select>
+    <select id="count" resultType="long">
+        SELECT COUNT(*) FROM shiwu_review_record <include refid="filter"/>
+    </select>
+    <update id="moderate">
+        UPDATE shiwu_review_record SET status=#{status},moderation_reason=#{reason},version=version+1,
+        update_time=CURRENT_TIMESTAMP,update_by=#{operator} WHERE id=#{id} AND version=#{version}
+    </update>
+    <update id="reply">
+        UPDATE shiwu_review_record SET reply=#{reply},reply_time=CURRENT_TIMESTAMP,version=version+1,
+        update_time=CURRENT_TIMESTAMP,update_by=#{operator} WHERE id=#{id} AND version=#{version}
+    </update>
+</mapper>

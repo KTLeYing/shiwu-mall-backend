@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shiwu.mall.product.mapper.ProductSkuMapper">
+    <select id="list" resultType="com.shiwu.mall.product.dto.vo.ProductSkuVO">
+        SELECT id,name,spec_key AS specKey,spec_values_json AS specValuesJson,price,stock,
+        COALESCE(reserved_stock,0) AS reservedStock,COALESCE(status,1) AS status
+        FROM shiwu_product_sku WHERE product_id=#{productId} ORDER BY id
+        <if test="locked">FOR UPDATE</if>
+    </select>
+
+    <insert id="insert">
+        INSERT INTO shiwu_product_sku
+        (id,product_id,name,spec_key,spec_values_json,price,stock,reserved_stock,status,create_by,update_by)
+        VALUES (#{sku.id},#{productId},#{sku.name},#{sku.specKey},#{sku.specValuesJson},#{sku.price},#{sku.stock},0,
+        #{sku.status},#{operator},#{operator})
+    </insert>
+
+    <update id="update">
+        UPDATE shiwu_product_sku SET price=#{sku.price},stock=#{sku.stock},status=#{sku.status},
+        update_time=CURRENT_TIMESTAMP,update_by=#{operator}
+        WHERE id=#{sku.id} AND product_id=#{productId}
+        AND CAST(#{sku.stock} AS DECIMAL(20,0))+COALESCE(reserved_stock,0)&lt;=2147483647
+        AND (#{sku.status}=1 OR COALESCE(reserved_stock,0)=0)
+    </update>
+</mapper>

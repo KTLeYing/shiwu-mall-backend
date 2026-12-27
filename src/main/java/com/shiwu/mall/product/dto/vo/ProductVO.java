@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Data;
 
 /**
@@ -56,6 +57,44 @@ public class ProductVO {
      * 当前库存
      */
     private Integer stock;
+
+    /**
+     * 启用规格最高售价，单位分
+     */
+    private Integer maxPrice;
+
+    /**
+     * 启用规格可用库存合计，使用长整型防止汇总溢出
+     */
+    private Long totalStock;
+
+    /**
+     * 有序规格维度
+     */
+    private List<ProductSpecificationVO> specifications = List.of();
+
+    /**
+     * 商品规格，H5 仅包含启用行
+     */
+    private List<ProductSkuVO> skus = List.of();
+
+    /**
+     * 内部保存的规格定义 JSON
+     */
+    @JsonIgnore
+    private String specificationsJson;
+
+    /**
+     * 交易读取的实际规格名称
+     */
+    @JsonIgnore
+    private String skuName;
+
+    /**
+     * 交易读取的实际规格状态
+     */
+    @JsonIgnore
+    private Integer skuStatus;
 
     /**
      * 上下架编码

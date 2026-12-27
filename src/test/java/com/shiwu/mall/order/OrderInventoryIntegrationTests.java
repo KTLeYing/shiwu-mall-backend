@@ -13,18 +13,26 @@ import com.shiwu.mall.cart.service.CartService;
 import com.shiwu.mall.common.exception.BusinessException;
 import com.shiwu.mall.common.exception.ErrorCode;
 import com.shiwu.mall.common.util.IdGenerator;
-import com.shiwu.mall.inventory.dto.request.*;
+import com.shiwu.mall.inventory.dto.request.InventoryAdjustRequest;
+import com.shiwu.mall.inventory.dto.request.InventoryQueryRequest;
 import com.shiwu.mall.inventory.exception.InventoryErrorCode;
 import com.shiwu.mall.inventory.service.InventoryService;
 import com.shiwu.mall.member.dto.request.MemberAddressSaveRequest;
 import com.shiwu.mall.member.service.MemberAddressService;
-import com.shiwu.mall.order.dto.request.*;
-import com.shiwu.mall.order.dto.vo.*;
+import com.shiwu.mall.order.dto.request.OrderCheckoutRequest;
+import com.shiwu.mall.order.dto.request.OrderItemRequest;
+import com.shiwu.mall.order.dto.request.OrderQueryRequest;
+import com.shiwu.mall.order.dto.vo.OrderItemVO;
+import com.shiwu.mall.order.dto.vo.OrderVO;
 import com.shiwu.mall.order.enums.OrderStatusEnum;
 import com.shiwu.mall.order.exception.OrderErrorCode;
 import com.shiwu.mall.order.service.OrderService;
-import com.shiwu.mall.product.dto.request.*;
+import com.shiwu.mall.product.dto.request.ProductSaveRequest;
+import com.shiwu.mall.product.dto.request.ProductSkuRequest;
+import com.shiwu.mall.product.dto.request.ProductSpecificationRequest;
+import com.shiwu.mall.product.dto.request.ResourceDeleteRequest;
 import com.shiwu.mall.product.dto.vo.ProductVO;
+import com.shiwu.mall.product.dto.vo.ProductSkuVO;
 import com.shiwu.mall.product.exception.ProductErrorCode;
 import com.shiwu.mall.product.service.ProductService;
 
@@ -65,6 +73,137 @@ class OrderInventoryIntegrationTests {
      */
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    /**
+     * 同一商品两个规格分别加购，实际规格价格结算并持久化规格文字快照
+     */
+    @Test
+    void twoVariantsUseIndependentCartPricesStockAndImmutableOrderSkuSnapshots() {
+        ProductVO productVO = multiProduct(5);
+        String firstSku = productVO.getSkus().get(0).getId();
+        String secondSku = productVO.getSkus().get(1).getId();
+        String memberId = member();
+        String firstCart = cart(memberId, firstSku, 1);
+        String secondCart = cart(memberId, secondSku, 2);
+        assertThat(cartService.list(memberId).getItems()).hasSize(2);
+        assertThat(cartService.list(memberId).getSelectedAmount()).isEqualTo(6500L);
+        OrderCheckoutRequest input = checkout(memberId, secondSku, 2);
+        input.setItems(List.of(item(firstSku, 1), item(secondSku, 2)));
+        input.setCartItemIds(List.of(firstCart, secondCart));
+        input.setExpectedAmount(6500L);
+        assertThat(orderService.preview(memberId, input).getItems()).extracting(OrderItemVO::getPrice)
+                .containsExactly(1500L, 2500L);
+        String orderId = orderService.create(memberId, input);
+        assertStock(firstSku, 4, 1);
+        assertStock(secondSku, 3, 2);
+        jdbcTemplate.update("UPDATE shiwu_product_sku SET name='已改名',price=9999 WHERE id=?", secondSku);
+        assertThat(orderService.detail(memberId, orderId).getItems()).extracting(OrderItemVO::getSkuName)
+                .containsExactly("红色", "蓝色");
+        assertThat(orderService.detail(memberId, orderId).getPayAmount()).isEqualTo(6500L);
+        orderService.cancel(memberId, orderId);
+        assertStock(firstSku, 5, 0);
+        assertStock(secondSku, 5, 0);
+    }
+
+    /**
+     * 停用规格禁止新交易，历史支付和退款仍只处理原规格库存
+     */
+    @Test
+    void disabledVariantBlocksNewPurchasesWhileConfirmedRefundRestoresOnlyItsStock() {
+        ProductVO productVO = multiProduct(5);
+        String firstSku = productVO.getSkus().get(0).getId();
+        String secondSku = productVO.getSkus().get(1).getId();
+        String memberId = member();
+        String cartId = cart(memberId, secondSku, 1);
+        OrderCheckoutRequest input = checkout(memberId, secondSku, 2);
+        input.setExpectedAmount(5000L);
+        String orderId = orderService.create(memberId, input);
+        transactionTemplate.executeWithoutResult(status -> {
+            OrderVO locked = orderService.locked(orderId);
+            orderService.transition(locked, OrderStatusEnum.PENDING_PAYMENT, OrderStatusEnum.PENDING_SHIPMENT, memberId);
+            inventoryService.confirm(orderId, memberId);
+        });
+        assertStock(secondSku, 3, 0);
+        jdbcTemplate.update("UPDATE shiwu_product_sku SET status=0 WHERE id=?", secondSku);
+        assertThat(cartService.list(memberId).getItems().stream().filter(item -> item.getId().equals(cartId)).findFirst().orElseThrow().getSkuName()).isEqualTo("蓝色");
+        assertThat(cartService.list(memberId).getItems().get(0).getValid()).isFalse();
+        OrderCheckoutRequest blocked = checkout(memberId, secondSku, 1);
+        assertCode(() -> orderService.create(memberId, blocked), OrderErrorCode.PRODUCT_UNAVAILABLE);
+        inventoryService.refund(orderId, memberId);
+        inventoryService.refund(orderId, memberId);
+        assertStock(secondSku, 5, 0);
+        assertStock(firstSku, 5, 0);
+    }
+
+    /**
+     * 同商品多规格任一条件预占失败时，全部规格、快照和购物车都回滚
+     */
+    @Test
+    void sameProductMultiVariantReservationFailureRollsBackEverySku() {
+        ProductVO productVO = multiProduct(5);
+        String firstSku = productVO.getSkus().get(0).getId();
+        String secondSku = productVO.getSkus().get(1).getId();
+        String memberId = member();
+        OrderCheckoutRequest input = checkout(memberId, firstSku, 1);
+        input.setItems(List.of(item(firstSku, 1), item(secondSku, 1)));
+        input.setExpectedAmount(4000L);
+        input.setCartItemIds(List.of(cart(memberId, firstSku, 1), cart(memberId, secondSku, 1)));
+        jdbcTemplate.update("UPDATE shiwu_product_sku SET reserved_stock=2147483647 WHERE id=?", secondSku);
+        assertCode(() -> orderService.create(memberId, input), InventoryErrorCode.STOCK_INSUFFICIENT);
+        assertStock(firstSku, 5, 0);
+        assertThat(cartService.list(memberId).getItems()).hasSize(2);
+        assertThat(count("SELECT COUNT(*) FROM shiwu_order_info WHERE member_id=?", memberId)).isZero();
+    }
+
+    /**
+     * 同商品不同规格并发下单互不借用库存，最后一件规格仍只有一位胜出
+     */
+    @Test
+    void variantLastStockCompetitionDoesNotConsumeSiblingStock() throws Exception {
+        ProductVO productVO = multiProduct(1);
+        String skuId = productVO.getSkus().get(1).getId();
+        String firstMember = member();
+        String secondMember = member();
+        OrderCheckoutRequest first = checkout(firstMember, skuId, 1);
+        OrderCheckoutRequest second = checkout(secondMember, skuId, 1);
+        first.setExpectedAmount(2500L);
+        second.setExpectedAmount(2500L);
+        CountDownLatch start = new CountDownLatch(1);
+        CompletableFuture<Integer> one = CompletableFuture.supplyAsync(() -> after(start, () -> orderService.create(firstMember, first)));
+        CompletableFuture<Integer> two = CompletableFuture.supplyAsync(() -> after(start, () -> orderService.create(secondMember, second)));
+        start.countDown();
+        assertThat(List.of(one.get(20, TimeUnit.SECONDS), two.get(20, TimeUnit.SECONDS)))
+                .containsExactlyInAnyOrder(0, InventoryErrorCode.STOCK_INSUFFICIENT.getCode());
+        assertStock(skuId, 0, 1);
+        assertStock(productVO.getSkus().get(0).getId(), 1, 0);
+    }
+
+    private ProductVO multiProduct(int stock) {
+        String categoryId = newId();
+        String imageId = newId();
+        jdbcTemplate.update("INSERT INTO shiwu_product_category (id,name,status) VALUES (?,?,1)", categoryId, categoryId);
+        jdbcTemplate.update("INSERT INTO shiwu_product_image (id,content_type,content) VALUES (?,'image/png',?)", imageId, new byte[]{1});
+        ProductSaveRequest input = new ProductSaveRequest();
+        input.setCategoryId(categoryId);
+        input.setName("多规格测试商品");
+        input.setDescription("独立规格库存");
+        input.setStatus("ON_SALE");
+        input.setImageIds(List.of(imageId));
+        ProductSpecificationRequest specification = new ProductSpecificationRequest();
+        specification.setName("颜色");
+        specification.setValues(List.of("红色", "蓝色"));
+        input.setSpecifications(List.of(specification));
+        ProductSkuRequest first = new ProductSkuRequest();
+        first.setSpecValues(List.of("红色"));
+        first.setPrice(1500);
+        first.setStock(stock);
+        ProductSkuRequest second = new ProductSkuRequest();
+        second.setSpecValues(List.of("蓝色"));
+        second.setPrice(2500);
+        second.setStock(stock);
+        input.setSkus(List.of(first, second));
+        return productService.detail(productService.save(input, "test"), false);
+    }
 
     /**
      * 只剩一件库存时两个会员竞争仅有一人成功

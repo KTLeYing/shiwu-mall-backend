@@ -24,6 +24,11 @@ public class CartItemVO {
     private String skuId;
 
     /**
+     * 规格展示名称，订单返回下单时的快照
+     */
+    private String skuName;
+
+    /**
      * 商品名称
      */
     private String name;

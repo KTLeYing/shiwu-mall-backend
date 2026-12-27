@@ -6,8 +6,11 @@ INSERT IGNORE INTO `shiwu_admin_permission` (`id`,`code`,`name`,`module`,`descri
   (6402,'member:status','启停会员','MEMBER','修改会员状态并使旧会话失效','SYSTEM','SYSTEM');
 
 INSERT IGNORE INTO `shiwu_admin_menu` (`id`,`parent_id`,`name`,`module`,`route_name`,`route_path`,`permission_code`,`sort_order`,`status`,`create_by`,`update_by`)
-SELECT 6401,m.id,'会员管理','MEMBER','members','/members','member:read',60,1,'SYSTEM','SYSTEM'
-FROM `shiwu_admin_menu` m WHERE m.route_name='common-group';
+VALUES (10005,0,'会员模块','MEMBER','member-group','','',50,1,'SYSTEM','SYSTEM');
+
+INSERT IGNORE INTO `shiwu_admin_menu` (`id`,`parent_id`,`name`,`module`,`route_name`,`route_path`,`permission_code`,`sort_order`,`status`,`create_by`,`update_by`)
+SELECT 6401,m.id,'会员管理','MEMBER','members','/members','member:read',10,1,'SYSTEM','SYSTEM'
+FROM `shiwu_admin_menu` m WHERE m.route_name='member-group';
 
 INSERT IGNORE INTO `shiwu_admin_role_permission` (`id`,`role_id`,`permission_id`,`create_by`,`update_by`)
 SELECT 640000+p.id,r.id,p.id,'SYSTEM','SYSTEM' FROM `shiwu_admin_role` r

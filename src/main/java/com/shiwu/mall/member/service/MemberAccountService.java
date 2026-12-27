@@ -1,6 +1,7 @@
 package com.shiwu.mall.member.service;
 
 import java.time.Instant;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -37,6 +38,8 @@ public class MemberAccountService implements RealmAccountService {
     private final MemberUserMapper memberUserMapper;
 
     private final PasswordEncoder passwordEncoder;
+
+    private final MemberNumberGenerator memberNumberGenerator;
 
     private String dummyPasswordHash;
 
@@ -97,7 +100,16 @@ public class MemberAccountService implements RealmAccountService {
      */
     @Transactional
     public void register(RegisterRequest request) {
+        if (request == null || !MemberContactService.valid(request.getEmail(), request.getPhone(), request.getGender(), request.getBirthday())) {
+            throw new BusinessException(MemberErrorCode.INVALID_REQUEST);
+        }
         MemberUser user = new MemberUser();
+        user.setEmail(request.getEmail().trim().toLowerCase(Locale.ROOT));
+        user.setPhone(request.getPhone().trim());
+        user.setGender(request.getGender());
+        user.setBirthday(request.getBirthday());
+        user.setEmailNotificationEnabled(!Boolean.FALSE.equals(request.getEmailNotificationEnabled()));
+        user.setContactVersion(0);
         user.setId(IdGenerator.nextId());
         user.setUsername(CredentialRules.normalize(request.getUsername()));
         user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
@@ -105,12 +117,23 @@ public class MemberAccountService implements RealmAccountService {
                 ? user.getUsername() : request.getNickname().trim());
         user.setStatus(1);
         user.setAuthVersion(0L);
+        user.setProfileVersion(0);
         user.setCreateBy(user.getId().toString());
         user.setUpdateBy(user.getId().toString());
-        try {
-            memberUserMapper.insert(user);
-        } catch (DuplicateKeyException exception) {
-            throw new BusinessException(MemberErrorCode.USERNAME_EXISTS);
+        for (int attempt = 0; attempt < 5; attempt++) {
+            user.setMemberNo(memberNumberGenerator.nextNumber());
+            try {
+                memberUserMapper.insert(user);
+                return;
+            } catch (DuplicateKeyException exception) {
+                if (memberUserMapper.selectCount(new QueryWrapper<MemberUser>().eq("username", user.getUsername())) > 0) {
+                    throw new BusinessException(MemberErrorCode.USERNAME_EXISTS);
+                }
+                if (memberUserMapper.selectCount(new QueryWrapper<MemberUser>().eq("member_no", user.getMemberNo())) == 0) {
+                    throw exception;
+                }
+            }
         }
+        throw new BusinessException(MemberErrorCode.MEMBER_NO_CONFLICT);
     }
 }

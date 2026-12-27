@@ -1,5 +1,6 @@
 package com.shiwu.mall.member.entity;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -33,6 +34,47 @@ public class MemberUser {
      * 会员昵称
      */
     private String nickname;
+
+    /**
+     * 随机生成且不可修改的会员展示编号
+     */
+    private String memberNo;
+
+    /**
+     * 资料并发版本，与认证版本独立
+     */
+    private Integer profileVersion;
+
+    /**
+     * 通知邮箱
+     */
+    private String email;
+
+    /**
+     * 大陆手机号
+     */
+    private String phone;
+
+    /**
+     * 性别编码
+     */
+    private String gender;
+
+    /**
+     * 会员生日
+     */
+    private LocalDate birthday;
+
+    /**
+     * 邮件通知开关
+     */
+    private Boolean emailNotificationEnabled;
+
+    /**
+     * 联系资料独立并发版本
+     */
+    private Integer contactVersion;
+
 
     /**
      * 账号状态，1：启用，0：禁用

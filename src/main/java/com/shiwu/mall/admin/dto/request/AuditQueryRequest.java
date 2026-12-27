@@ -48,4 +48,10 @@ public class AuditQueryRequest {
      */
     @Size(max = 32, message = "用户名最多32个字符")
     private String operatorUsername;
+
+    /**
+     * 请求路径，按字面内容包含匹配
+     */
+    @Size(max = 256, message = "请求路径最多256个字符")
+    private String uri;
 }

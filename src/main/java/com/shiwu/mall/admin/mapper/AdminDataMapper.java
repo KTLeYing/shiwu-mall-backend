@@ -348,9 +348,10 @@ public interface AdminDataMapper {
     @Select("<script>SELECT COUNT(*) FROM shiwu_admin_audit_log WHERE 1=1 "
             + "<if test=\"module != null and module != ''\">AND module=#{module}</if>"
              + "<if test=\"actions != null and actions.size() > 0\">AND action IN <foreach collection='actions' item='item' open='(' separator=',' close=')'>#{item}</foreach></if>"
-            + "<if test=\"operatorUsername != null and operatorUsername != ''\">AND operator_username LIKE CONCAT('%',#{operatorUsername},'%')</if></script>")
+            + "<if test=\"operatorUsername != null and operatorUsername != ''\">AND operator_username LIKE CONCAT('%',#{operatorUsername},'%')</if>"
+            + "<if test=\"uri != null and uri != ''\">AND LOCATE(#{uri},uri)>0</if></script>")
     long countAuditLogs(@Param("module") String module, @Param("actions") Collection<String> actions,
-            @Param("operatorUsername") String operatorUsername);
+            @Param("operatorUsername") String operatorUsername, @Param("uri") String uri);
 
     /**
      * 分页查询审计日志
@@ -359,7 +360,9 @@ public interface AdminDataMapper {
             + "<if test=\"module != null and module != ''\">AND module=#{module}</if>"
              + "<if test=\"actions != null and actions.size() > 0\">AND action IN <foreach collection='actions' item='item' open='(' separator=',' close=')'>#{item}</foreach></if>"
             + "<if test=\"operatorUsername != null and operatorUsername != ''\">AND operator_username LIKE CONCAT('%',#{operatorUsername},'%')</if>"
+            + "<if test=\"uri != null and uri != ''\">AND LOCATE(#{uri},uri)>0</if>"
             + "ORDER BY id DESC LIMIT #{limit} OFFSET #{offset}</script>")
     List<AuditLogVO> selectAuditLogs(@Param("module") String module, @Param("actions") Collection<String> actions,
-            @Param("operatorUsername") String operatorUsername, @Param("limit") int limit, @Param("offset") int offset);
+            @Param("operatorUsername") String operatorUsername, @Param("uri") String uri,
+            @Param("limit") int limit, @Param("offset") int offset);
 }

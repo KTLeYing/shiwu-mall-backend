@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shiwu.mall.member.mapper.MemberEngagementMapper">
+    <sql id="table"><choose><when test="history">shiwu_member_browse</when><otherwise>shiwu_member_favorite</otherwise></choose></sql>
+    <sql id="columns">
+        id, member_id AS memberId, product_id AS productId, product_name AS productName,
+        cover_id AS coverId, create_time AS createTime, update_time AS updateTime,
+        create_by AS createBy, update_by AS updateBy,
+        <choose><when test="history">visited_time</when><otherwise>NULL</otherwise></choose> AS visitedTime
+    </sql>
+
+    <select id="find" resultType="com.shiwu.mall.member.entity.MemberEngagement">
+        SELECT <include refid="columns"/> FROM <include refid="table"/>
+        WHERE member_id=#{memberId} AND product_id=#{productId}
+    </select>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*) FROM <include refid="table"/> WHERE member_id=#{memberId}
+    </select>
+
+    <select id="page" resultType="com.shiwu.mall.member.entity.MemberEngagement">
+        SELECT <include refid="columns"/> FROM <include refid="table"/> WHERE member_id=#{memberId}
+        ORDER BY <choose><when test="history">visited_time</when><otherwise>create_time</otherwise></choose> DESC,
+        id DESC LIMIT #{pageSize} OFFSET #{offset}
+    </select>
+
+    <insert id="insert">
+        INSERT INTO <include refid="table"/> (id,member_id,product_id,product_name,cover_id,
+        <if test="history">visited_time,</if>create_time,update_time,create_by,update_by)
+        VALUES (#{item.id},#{item.memberId},#{item.productId},#{item.productName},#{item.coverId},
+        <if test="history">CURRENT_TIMESTAMP(6),</if>CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,#{item.memberId},#{item.memberId})
+    </insert>
+
+    <update id="revisit">
+        UPDATE shiwu_member_browse SET product_name=#{item.productName},cover_id=#{item.coverId},
+        visited_time=CURRENT_TIMESTAMP(6),update_time=CURRENT_TIMESTAMP,update_by=#{item.memberId}
+        WHERE member_id=#{item.memberId} AND product_id=#{item.productId}
+    </update>
+
+    <delete id="remove">
+        DELETE FROM <include refid="table"/> WHERE member_id=#{memberId} AND product_id=#{productId}
+    </delete>
+
+    <select id="overflow" resultType="string">
+        SELECT id FROM shiwu_member_browse WHERE member_id=#{memberId}
+        ORDER BY visited_time DESC,id DESC LIMIT 2147483647 OFFSET 100
+    </select>
+
+    <delete id="removeBrowse">
+        DELETE FROM shiwu_member_browse WHERE member_id=#{memberId} AND id=#{id}
+    </delete>
+
+    <delete id="clearHistory">DELETE FROM shiwu_member_browse WHERE member_id=#{memberId}</delete>
+</mapper>

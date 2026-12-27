@@ -13,8 +13,19 @@ import com.shiwu.mall.admin.enums.AdminAuditTargetEnum;
 import com.shiwu.mall.admin.enums.AdminModuleEnum;
 import com.shiwu.mall.common.exception.BusinessException;
 import com.shiwu.mall.common.util.IdGenerator;
-import com.shiwu.mall.product.dto.request.*;
-import com.shiwu.mall.product.dto.vo.*;
+import com.shiwu.mall.product.dto.request.BannerSaveRequest;
+import com.shiwu.mall.product.dto.request.CategorySaveRequest;
+import com.shiwu.mall.product.dto.request.ProductQueryRequest;
+import com.shiwu.mall.product.dto.request.ProductSaveRequest;
+import com.shiwu.mall.product.dto.request.ProductStatusRequest;
+import com.shiwu.mall.product.dto.request.ResourceDeleteRequest;
+import com.shiwu.mall.product.dto.vo.BannerVO;
+import com.shiwu.mall.product.dto.vo.CategoryVO;
+import com.shiwu.mall.product.dto.vo.ImageVO;
+import com.shiwu.mall.product.dto.vo.ProductOptionVO;
+import com.shiwu.mall.product.dto.vo.ProductPageVO;
+import com.shiwu.mall.product.dto.vo.ProductSkuVO;
+import com.shiwu.mall.product.dto.vo.ProductVO;
 import com.shiwu.mall.product.enums.ProductStatusEnum;
 import com.shiwu.mall.product.exception.ProductErrorCode;
 import com.shiwu.mall.product.mapper.ProductMapper;
@@ -28,7 +39,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 /**
- * 管理商品分类、单规格商品、图片顺序和首页轮播配置
+ * 管理商品分类、多规格商品、图片顺序和首页轮播配置
  */
 @Slf4j
 @Service
@@ -36,6 +47,7 @@ import org.springframework.util.StringUtils;
 public class ProductService {
 
     private final ProductMapper productMapper;
+    private final ProductSkuService productSkuService;
 
     /**
      * 查询后台全部分类或 H5 可见分类
@@ -145,6 +157,7 @@ public class ProductService {
             throw new BusinessException(ProductErrorCode.PRODUCT_NOT_FOUND);
         }
         decorate(productVO, publicOnly);
+        productSkuService.decorate(productVO, publicOnly);
         List<ImageVO> images = productMapper.gallery(id);
         images.forEach(image -> image.setUrl(imageUrl(image.getId(), publicOnly)));
         productVO.setImages(images);
@@ -152,13 +165,15 @@ public class ProductService {
     }
 
     /**
-     * 在同一事务保存商品、默认 SKU 和至多十张有序图片
+     * 在同一事务保存商品、独立规格和至多十张有序图片
      */
     @Transactional
     @AuditOperation(module = AdminModuleEnum.PRODUCT, action = AdminAuditActionEnum.UPDATE,
             targetType = AdminAuditTargetEnum.PRODUCT, targetIdField = "id", summary = "保存商品", resolveSaveAction = true)
     public String save(ProductSaveRequest input, String operatorId) {
         validateImages(input.getImageIds());
+        boolean legacySave = input.getSpecifications() == null && input.getSkus() == null;
+        List<ProductSkuVO> skus = productSkuService.normalize(input);
         CategoryVO category = productMapper.lockCategory(input.getCategoryId());
         if (category == null) {
             throw new BusinessException(ProductErrorCode.CATEGORY_NOT_FOUND);
@@ -173,14 +188,14 @@ public class ProductService {
         if (!StringUtils.hasText(productId)) {
             productId = newId();
             productMapper.insertProduct(productId, input, operatorId);
-            productMapper.insertSku(IdGenerator.nextId(), productId, input, operatorId);
         } else {
             requireProduct(productId);
-            changed(productMapper.updateProduct(input, operatorId));
-            if (productMapper.updateSku(productId, input, operatorId) != 1) {
-                throw new BusinessException(ProductErrorCode.STOCK_LIMIT);
+            if (legacySave) {
+                productSkuService.requireLegacyDefault(productId);
             }
+            changed(productMapper.updateProduct(input, operatorId));
         }
+        productSkuService.save(productId, skus, operatorId);
         productMapper.deleteGallery(productId);
         for (int index = 0; index < input.getImageIds().size(); index++) {
             productMapper.insertGallery(IdGenerator.nextId(), productId, input.getImageIds().get(index), index, operatorId);
@@ -188,6 +203,21 @@ public class ProductService {
         log.info("[商品处理]商品保存完成, productId={}, status={}, imageCount={}, operatorId={}", productId,
                 input.getStatus(), input.getImageIds().size(), operatorId);
         return productId;
+    }
+
+    /**
+     * 读取指定启用规格的实际售价和库存，供购物车和非锁定试算使用
+     */
+    public ProductVO sku(String productId, String skuId) {
+        ProductVO productVO = detail(productId, true);
+        ProductSkuVO skuVO = productVO.getSkus().stream().filter(sku -> sku.getId().equals(skuId)).findFirst()
+                .orElseThrow(() -> new BusinessException(ProductErrorCode.PRODUCT_NOT_FOUND));
+        productVO.setSkuId(skuVO.getId());
+        productVO.setSkuName(skuVO.getName());
+        productVO.setSkuStatus(skuVO.getStatus());
+        productVO.setPrice(skuVO.getPrice());
+        productVO.setStock(skuVO.getStock());
+        return productVO;
     }
 
     /**

@@ -17,8 +17,19 @@ import java.util.concurrent.CompletableFuture;
 import javax.imageio.ImageIO;
 
 import com.shiwu.mall.common.exception.BusinessException;
-import com.shiwu.mall.product.dto.request.*;
-import com.shiwu.mall.product.dto.vo.*;
+import com.shiwu.mall.product.dto.request.BannerSaveRequest;
+import com.shiwu.mall.product.dto.request.CategorySaveRequest;
+import com.shiwu.mall.product.dto.request.ProductQueryRequest;
+import com.shiwu.mall.product.dto.request.ProductSaveRequest;
+import com.shiwu.mall.product.dto.request.ProductSkuRequest;
+import com.shiwu.mall.product.dto.request.ProductSpecificationRequest;
+import com.shiwu.mall.product.dto.request.ProductStatusRequest;
+import com.shiwu.mall.product.dto.request.ResourceDeleteRequest;
+import com.shiwu.mall.product.dto.vo.BannerVO;
+import com.shiwu.mall.product.dto.vo.CategoryVO;
+import com.shiwu.mall.product.dto.vo.ImageVO;
+import com.shiwu.mall.product.dto.vo.ProductPageVO;
+import com.shiwu.mall.product.dto.vo.ProductVO;
 import com.shiwu.mall.product.exception.ProductErrorCode;
 import com.shiwu.mall.product.service.ProductImageService;
 import com.shiwu.mall.product.service.ProductService;
@@ -33,6 +44,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.session.data.redis.RedisIndexedSessionRepository;
 import org.springframework.test.context.ActiveProfiles;
 
@@ -58,6 +70,12 @@ class ProductIntegrationTests {
     @Autowired
     private ProductImageService productImageService;
 
+    /**
+     * 测试夹具用于构造预占边界，业务代码仍全部通过 Mapper 访问
+     */
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
     @Autowired
     @Qualifier("adminSessionRepository")
     private RedisIndexedSessionRepository sessionRepository;
@@ -67,6 +85,168 @@ class ProductIntegrationTests {
     private final HttpClient admin = HttpClient.newBuilder().cookieHandler(cookies).build();
 
     private final HttpClient guest = HttpClient.newHttpClient();
+
+    /**
+     * 原默认规格标识保持不变，多规格切换保留历史行并拒绝旧协议覆盖
+     */
+    @Test
+    void defaultSkuSurvivesLegacyEditsAndMultiSkuSwitchRetainsHistory() throws Exception {
+        ProductSaveRequest input = product(List.of(upload()));
+        String productId = productService.save(input, "test");
+        String defaultId = productService.detail(productId, false).getSkuId();
+        input.setId(productId);
+        input.setPrice(1599);
+        productService.save(input, "test");
+        assertThat(productService.detail(productId, false).getSkuId()).isEqualTo(defaultId);
+        input.setVersion(1);
+        input.setSpecifications(List.of(specification("颜色", "红色", "蓝色")));
+        input.setSkus(List.of(sku(null, List.of("红色"), 2000, 3), sku(null, List.of("蓝色"), 3000, 4)));
+        productService.save(input, "test");
+        ProductVO productVO = productService.detail(productId, false);
+        assertThat(productVO.getSkus()).hasSize(3);
+        assertThat(productVO.getSkus().stream().filter(sku -> sku.getId().equals(defaultId)).findFirst().orElseThrow().getStatus()).isZero();
+        assertThat(productVO.getSkuId()).isNotEqualTo(defaultId);
+        assertThat(productVO.getPrice()).isEqualTo(2000);
+        assertThat(productVO.getMaxPrice()).isEqualTo(3000);
+        assertThat(productVO.getTotalStock()).isEqualTo(7L);
+        input.setSpecifications(null);
+        input.setSkus(null);
+        input.setVersion(2);
+        assertCode(() -> productService.save(input, "test"), ProductErrorCode.SPECIFICATION_INVALID);
+        assertThat(productService.detail(productId, false).getVersion()).isEqualTo(2);
+    }
+
+    /**
+     * 重复值、重复组合、越权标识和已有标识改绑均不能写入
+     */
+    @Test
+    void specificationsRejectDuplicatesForeignIdsAndCombinationRebinding() throws Exception {
+        ProductSaveRequest input = product(List.of(upload()));
+        input.setSpecifications(List.of(specification("颜色", "红色", " 红色 ")));
+        input.setSkus(List.of(sku(null, List.of("红色"), 100, 1)));
+        assertCode(() -> productService.save(input, "test"), ProductErrorCode.SPECIFICATION_INVALID);
+        input.setSpecifications(List.of(specification("颜色", "红色", "蓝色")));
+        input.setSkus(List.of(sku(null, List.of("红色"), 100, 1), sku(null, List.of(" 红色 "), 200, 2)));
+        assertCode(() -> productService.save(input, "test"), ProductErrorCode.SPECIFICATION_INVALID);
+        input.setSkus(List.of(sku(null, List.of("红色"), 100, 1), sku(null, List.of("蓝色"), 200, 2)));
+        String productId = productService.save(input, "test");
+        ProductVO detail = productService.detail(productId, false);
+        input.setId(productId);
+        input.setSkus(List.of(sku(detail.getSkus().get(0).getId(), List.of("蓝色"), 100, 1)));
+        assertCode(() -> productService.save(input, "test"), ProductErrorCode.SKU_ID_INVALID);
+        input.setSkus(List.of(sku("9223372036854775806", List.of("红色"), 100, 1)));
+        assertCode(() -> productService.save(input, "test"), ProductErrorCode.SKU_ID_INVALID);
+        assertThat(productService.detail(productId, false).getVersion()).isZero();
+    }
+
+    /**
+     * 规格停用遇到预占时回滚整次编辑，释放后缺失规格仅停用且 H5 隐藏
+     */
+    @Test
+    void omittedHeldSkuCannotBeDisabledAndHistoryIsNeverDeleted() throws Exception {
+        ProductSaveRequest input = product(List.of(upload()));
+        input.setStatus("ON_SALE");
+        input.setSpecifications(List.of(specification("尺寸", "大", "小")));
+        input.setSkus(List.of(sku(null, List.of("大"), 100, 2), sku(null, List.of("小"), 200, 3)));
+        String productId = productService.save(input, "test");
+        ProductVO before = productService.detail(productId, false);
+        String heldId = before.getSkus().get(1).getId();
+        jdbcTemplate.update("UPDATE shiwu_product_sku SET reserved_stock=1 WHERE id=?", heldId);
+        input.setId(productId);
+        input.setSkus(List.of(sku(before.getSkus().get(0).getId(), List.of("大"), 999, 2)));
+        assertCode(() -> productService.save(input, "test"), ProductErrorCode.SKU_HELD);
+        assertThat(productService.detail(productId, false).getPrice()).isEqualTo(100);
+        assertThat(productService.detail(productId, false).getVersion()).isZero();
+        jdbcTemplate.update("UPDATE shiwu_product_sku SET reserved_stock=0 WHERE id=?", heldId);
+        productService.save(input, "test");
+        assertThat(productService.detail(productId, false).getSkus()).hasSize(2);
+        assertThat(productService.detail(productId, true).getSkus()).hasSize(1);
+    }
+
+    /**
+     * 列表按启用规格最低价筛选且一商品一行，库存汇总允许超过整型上界
+     */
+    @Test
+    void multiSkuPriceFilteringDoesNotDuplicateProductsOrOverflowStock() throws Exception {
+        ProductSaveRequest input = product(List.of(upload()));
+        input.setStatus("ON_SALE");
+        input.setSpecifications(List.of(specification("颜色", "红", "蓝", "绿")));
+        input.setSkus(List.of(sku(null, List.of("红"), 100, 1000000000),
+                sku(null, List.of("蓝"), 200, 1000000000), sku(null, List.of("绿"), 300, 1000000000)));
+        String id = productService.save(input, "test");
+        ProductQueryRequest query = new ProductQueryRequest();
+        query.setKeyword(input.getName());
+        query.setMaxPrice(150);
+        ProductPageVO pageVO = productService.page(query, true);
+        assertThat(pageVO.getTotal()).isEqualTo(1);
+        assertThat(pageVO.getRecords()).extracting(ProductVO::getId).containsExactly(id);
+        assertThat(pageVO.getRecords().get(0).getTotalStock()).isEqualTo(3000000000L);
+        assertThat(pageVO.getRecords().get(0).getStock()).isEqualTo(Integer.MAX_VALUE);
+        query.setMinPrice(150);
+        query.setMaxPrice(null);
+        assertThat(productService.page(query, true).getTotal()).isZero();
+    }
+
+    /**
+     * 多维组合使用长度前缀避免分隔符碰撞，改名新增行并准确标识历史定义
+     */
+    @Test
+    void multiDimensionKeysRemainUnambiguousAndRenamedDefinitionsRetireOldRows() throws Exception {
+        ProductSaveRequest input = product(List.of(upload()));
+        input.setStatus("ON_SALE");
+        input.setSpecifications(List.of(specification("颜色", "a:b", "a"), specification("尺寸", "c", "b:c")));
+        input.setSkus(List.of(sku(null, List.of("a:b", "c"), 100, 1), sku(null, List.of("a", "b:c"), 200, 2)));
+        String id = productService.save(input, "test");
+        ProductVO before = productService.detail(id, false);
+        assertThat(before.getSkus()).hasSize(2);
+        assertThat(before.getSkus()).allMatch(row -> Boolean.TRUE.equals(row.getCurrentDefinition()));
+        input.setId(id);
+        input.getSpecifications().get(0).setName("款式");
+        productService.save(input, "test");
+        ProductVO renamed = productService.detail(id, false);
+        assertThat(renamed.getSkus()).hasSize(4);
+        assertThat(renamed.getSkus().stream().filter(row -> Boolean.TRUE.equals(row.getCurrentDefinition())).toList()).hasSize(2);
+        assertThat(productService.detail(id, true).getSkus()).hasSize(2);
+        assertCode(() -> productService.save(input, "test"), ProductErrorCode.VERSION_CONFLICT);
+        assertThat(productService.detail(id, false).getVersion()).isEqualTo(1);
+    }
+
+    /**
+     * 维度数量、组合总容量与全停用请求都在写入前拒绝
+     */
+    @Test
+    void specificationCapacityAndEnabledSkuLimitsAreEnforced() throws Exception {
+        ProductSaveRequest input = product(List.of(upload()));
+        List<String> ten = List.of("1", "2", "3", "4", "5", "6", "7", "8", "9", "10");
+        input.setSpecifications(List.of(specification("甲", ten.toArray(String[]::new)),
+                specification("乙", ten.toArray(String[]::new)), specification("丙", "1", "2")));
+        input.setSkus(List.of(sku(null, List.of("1", "1", "1"), 100, 1)));
+        assertCode(() -> productService.save(input, "test"), ProductErrorCode.SPECIFICATION_INVALID);
+        input.setSpecifications(List.of(specification("甲", "1"), specification("乙", "1"),
+                specification("丙", "1"), specification("丁", "1")));
+        assertCode(() -> productService.save(input, "test"), ProductErrorCode.SPECIFICATION_INVALID);
+        input.setSpecifications(List.of());
+        ProductSkuRequest disabled = sku(null, List.of(), 100, 1);
+        disabled.setStatus(0);
+        input.setSkus(List.of(disabled));
+        assertCode(() -> productService.save(input, "test"), ProductErrorCode.SPECIFICATION_INVALID);
+    }
+
+    private ProductSpecificationRequest specification(String name, String... values) {
+        ProductSpecificationRequest specification = new ProductSpecificationRequest();
+        specification.setName(name);
+        specification.setValues(List.of(values));
+        return specification;
+    }
+
+    private ProductSkuRequest sku(String id, List<String> values, int price, int stock) {
+        ProductSkuRequest sku = new ProductSkuRequest();
+        sku.setId(id);
+        sku.setSpecValues(values);
+        sku.setPrice(price);
+        sku.setStock(stock);
+        return sku;
+    }
 
     /**
      * 仅清理本测试创建的会话，避免污染共享 Redis

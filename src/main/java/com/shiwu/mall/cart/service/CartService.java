@@ -19,6 +19,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -32,6 +33,14 @@ public class CartService {
     private final CartMapper cartMapper;
     private final MemberResourceMapper memberResourceMapper;
     private final ProductService productService;
+
+    /**
+     * 复购单项使用保存点，业务失败仅回滚当前条目
+     */
+    @Transactional(propagation = Propagation.NESTED)
+    public String addForRebuy(String memberId, CartAddRequest input) {
+        return add(memberId, input);
+    }
 
     /**
      * 返回实时商品信息以及有效已选汇总
@@ -185,7 +194,7 @@ public class CartService {
             throw new BusinessException(CartErrorCode.PRODUCT_UNAVAILABLE);
         }
         try {
-            ProductVO productVO = productService.detail(productId, true);
+            ProductVO productVO = productService.sku(productId, skuId);
             if (!Objects.equals(skuId, productVO.getSkuId())) {
                 throw new BusinessException(CartErrorCode.PRODUCT_UNAVAILABLE);
             }
@@ -210,7 +219,7 @@ public class CartService {
         item.setStock(0);
         ProductVO productVO;
         try {
-            productVO = productService.detail(item.getProductId(), true);
+            productVO = productService.sku(item.getProductId(), item.getSkuId());
         } catch (BusinessException exception) {
             if (exception.getErrorCode() == ProductErrorCode.PRODUCT_NOT_FOUND) {
                 return;
@@ -220,6 +229,7 @@ public class CartService {
         if (!Objects.equals(item.getSkuId(), productVO.getSkuId())) {
             return;
         }
+        item.setSkuName(productVO.getSkuName());
         item.setName(productVO.getName() == null ? "商品" : productVO.getName());
         item.setSubtitle(productVO.getSubtitle() == null ? "" : productVO.getSubtitle());
         item.setCoverUrl(productVO.getCoverUrl() == null ? "" : productVO.getCoverUrl());

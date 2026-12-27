@@ -55,6 +55,14 @@
         SELECT COUNT(*) FROM shiwu_order_info
         <include refid="where"/>
     </select>
+    <select id="exportRows" resultType="com.shiwu.mall.order.dto.vo.OrderExportRowVO">
+        SELECT order_no AS orderNo, status, total_amount AS totalAmount,
+        COALESCE(discount_amount,0) AS discountAmount, shipping_amount AS shippingAmount, pay_amount AS payAmount,
+        carrier, tracking_no AS trackingNo, create_time AS createTime, update_time AS updateTime
+        FROM shiwu_order_info
+        <include refid="where"/>
+        ORDER BY create_time DESC, id DESC LIMIT #{limit}
+    </select>
     <insert id="insert">
         INSERT INTO shiwu_order_info (id, order_no, member_id, request_key, request_fingerprint, status, total_amount,
         shipping_amount, pay_amount, coupon_id, coupon_name, discount_amount, recipient, phone, address_text, remark, expires_time, create_by, update_by) VALUES
@@ -63,12 +71,12 @@
         #{order.phone}, #{order.addressText}, #{order.remark}, #{order.expiresTime}, #{operator}, #{operator})
     </insert>
     <insert id="insertItem">
-        INSERT INTO shiwu_order_item (id, order_id, product_id, sku_id, name, image_id, price, quantity, amount,
-        create_by, update_by) VALUES (#{item.id}, #{orderId}, #{item.productId}, #{item.skuId}, #{item.name},
+        INSERT INTO shiwu_order_item (id, order_id, product_id, sku_id, sku_name, name, image_id, price, quantity, amount,
+        create_by, update_by) VALUES (#{item.id}, #{orderId}, #{item.productId}, #{item.skuId}, #{item.skuName}, #{item.name},
         #{item.imageId}, #{item.price}, #{item.quantity}, #{item.amount}, #{operator}, #{operator})
     </insert>
     <select id="items" resultType="com.shiwu.mall.order.dto.vo.OrderItemVO">
-        SELECT id, product_id AS productId, sku_id AS skuId, name, image_id AS imageId, price, quantity, amount FROM
+        SELECT id, product_id AS productId, sku_id AS skuId, COALESCE(sku_name,'默认规格') AS skuName, name, image_id AS imageId, price, quantity, amount FROM
         shiwu_order_item WHERE order_id=#{orderId} ORDER BY id
     </select>
     <select id="operations" resultType="com.shiwu.mall.order.dto.vo.OrderOperationVO">

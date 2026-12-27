@@ -1,6 +1,7 @@
 package com.shiwu.mall.member.dto.vo;
 
 import java.time.LocalDateTime;
+
 import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.Data;
 
@@ -21,9 +22,35 @@ public class MemberManagementVO {
     private String username;
 
     /**
+     * 会员展示编号
+     */
+    private String memberNo;
+
+    /**
      * 会员昵称
      */
     private String nickname;
+
+    /**
+     * 脱敏邮箱
+     */
+    private String emailMasked;
+
+    /**
+     * 脱敏手机号
+     */
+    private String phoneMasked;
+
+    /**
+     * 性别说明
+     */
+    private String genderDesc;
+
+    /**
+     * 生日，历史缺失为空字符串
+     */
+    private String birthday;
+
 
     /**
      * 账号状态，1：启用，0：禁用

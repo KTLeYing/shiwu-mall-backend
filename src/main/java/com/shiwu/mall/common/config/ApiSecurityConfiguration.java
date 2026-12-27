@@ -15,6 +15,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authorization.AuthorityAuthorizationManager;
+import org.springframework.security.authorization.AuthorizationManagers;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -123,19 +125,32 @@ public class ApiSecurityConfiguration {
             auth.requestMatchers(HttpMethod.POST, prefix + "/auth/login", prefix + "/auth/logout").permitAll();
             if ("H5".equals(realm)) {
                 auth.requestMatchers(HttpMethod.POST, prefix + "/auth/register").permitAll();
+                auth.requestMatchers(HttpMethod.GET, prefix + "/member/contact/options").permitAll();
+                auth.requestMatchers(HttpMethod.GET, prefix + "/member/contact", prefix + "/notification/page", prefix + "/notification/unread-count").authenticated();
+                auth.requestMatchers(HttpMethod.POST, prefix + "/member/contact/save", prefix + "/notification/read", prefix + "/notification/read-all").authenticated();
                 auth.requestMatchers(HttpMethod.GET, prefix + "/product/category/list", prefix + "/product/page",
                         prefix + "/product/detail/*", prefix + "/product/banner/list", prefix + "/product/image/*").permitAll();
                 auth.requestMatchers(prefix + "/test/hello").permitAll();
                 auth.requestMatchers(HttpMethod.GET, prefix + "/auth/me").authenticated();
                 auth.requestMatchers(HttpMethod.GET, prefix + "/cart/list", prefix + "/member/address/list").authenticated();
+                auth.requestMatchers(HttpMethod.GET, prefix + "/member/profile", prefix + "/member/profile/avatar").authenticated();
+                auth.requestMatchers(HttpMethod.POST, prefix + "/member/profile/save").authenticated();
+                auth.requestMatchers(HttpMethod.GET, prefix + "/member/product/state/*",
+                        prefix + "/member/product/favorites", prefix + "/member/product/history").authenticated();
+                auth.requestMatchers(HttpMethod.POST, prefix + "/member/product/favorite", prefix + "/member/product/visit",
+                        prefix + "/member/product/history/remove", prefix + "/member/product/history/clear").authenticated();
                 auth.requestMatchers(HttpMethod.GET, prefix + "/order/page", prefix + "/order/options", prefix + "/order/detail/*",
                         prefix + "/order/image/*").authenticated();
-                auth.requestMatchers(HttpMethod.POST, prefix + "/order/preview", prefix + "/order/create", prefix + "/order/cancel").authenticated();
+                auth.requestMatchers(HttpMethod.POST, prefix + "/order/preview", prefix + "/order/create", prefix + "/order/cancel",
+                        prefix + "/order/rebuy").authenticated();
                 auth.requestMatchers(HttpMethod.GET, prefix + "/payment/config", prefix + "/payment/result/*").authenticated();
                 auth.requestMatchers(HttpMethod.POST, prefix + "/payment/mock", prefix + "/order/receive").authenticated();
                 auth.requestMatchers(HttpMethod.GET, prefix + "/coupon/center", prefix + "/coupon/mine").authenticated();
                 auth.requestMatchers(HttpMethod.POST, prefix + "/coupon/claim").authenticated();
                 auth.requestMatchers(HttpMethod.GET, prefix + "/refund/order/*").authenticated();
+                auth.requestMatchers(HttpMethod.GET, prefix + "/review/product/*").permitAll();
+                auth.requestMatchers(HttpMethod.GET, prefix + "/review/eligible/*", prefix + "/review/mine").authenticated();
+                auth.requestMatchers(HttpMethod.POST, prefix + "/review/submit").authenticated();
                 auth.requestMatchers(HttpMethod.POST, prefix + "/refund/apply").authenticated();
                 auth.requestMatchers(HttpMethod.POST, prefix + "/cart/add", prefix + "/cart/update", prefix + "/cart/select",
                         prefix + "/cart/remove", prefix + "/member/address/save", prefix + "/member/address/default",
@@ -151,7 +166,8 @@ public class ApiSecurityConfiguration {
                 auth.requestMatchers(HttpMethod.GET, prefix + "/product/banner/list").hasAuthority("product:home");
                 auth.requestMatchers(HttpMethod.POST, prefix + "/product/category/save", prefix + "/product/category/delete")
                         .hasAuthority("product:category");
-                auth.requestMatchers(HttpMethod.POST, prefix + "/product/save", prefix + "/product/change-status", prefix + "/product/delete")
+                auth.requestMatchers(HttpMethod.POST, prefix + "/product/save", prefix + "/product/change-status", prefix + "/product/delete",
+                        prefix + "/product/batch-status")
                         .hasAuthority("product:write");
                 auth.requestMatchers(HttpMethod.POST, prefix + "/product/image/upload").hasAnyAuthority("product:write", "product:home");
                 auth.requestMatchers(HttpMethod.POST, prefix + "/product/banner/save", prefix + "/product/banner/delete")
@@ -163,14 +179,25 @@ public class ApiSecurityConfiguration {
                 auth.requestMatchers(HttpMethod.POST, prefix + "/member/change-status").hasAuthority("member:status");
                 auth.requestMatchers(HttpMethod.GET, prefix + "/order/page", prefix + "/order/detail/*", prefix + "/order/options",
                         prefix + "/order/image/*").hasAuthority("order:read");
+                auth.requestMatchers(HttpMethod.GET, prefix + "/order/export").access(AuthorizationManagers.allOf(
+                        AuthorityAuthorizationManager.hasAuthority("order:read"),
+                        AuthorityAuthorizationManager.hasAuthority("order:export")));
                 auth.requestMatchers(HttpMethod.GET, prefix + "/inventory/page", prefix + "/inventory/log").hasAuthority("inventory:read");
                 auth.requestMatchers(HttpMethod.POST, prefix + "/inventory/adjust").hasAuthority("inventory:write");
+                auth.requestMatchers(HttpMethod.POST, prefix + "/inventory/warning/save").hasAuthority("inventory:warning");
                 auth.requestMatchers(HttpMethod.POST, prefix + "/order/ship").hasAuthority("order:ship");
                 auth.requestMatchers(HttpMethod.GET, prefix + "/coupon/page").hasAuthority("coupon:read");
                 auth.requestMatchers(HttpMethod.POST, prefix + "/coupon/save", prefix + "/coupon/change-status").hasAuthority("coupon:write");
                 auth.requestMatchers(HttpMethod.POST, prefix + "/coupon/grant").hasAuthority("coupon:grant");
+                auth.requestMatchers(HttpMethod.GET, prefix + "/notification/options", prefix + "/notification/page").hasAuthority("notification:read");
+                auth.requestMatchers(HttpMethod.POST, prefix + "/notification/retry").access(AuthorizationManagers.allOf(
+                        AuthorityAuthorizationManager.hasAuthority("notification:read"),
+                        AuthorityAuthorizationManager.hasAuthority("notification:retry")));
                 auth.requestMatchers(HttpMethod.GET, prefix + "/refund/page", prefix + "/refund/options").hasAuthority("refund:read");
                 auth.requestMatchers(HttpMethod.POST, prefix + "/refund/review").hasAuthority("refund:review");
+                auth.requestMatchers(HttpMethod.GET, prefix + "/review/page", prefix + "/review/options").hasAuthority("review:read");
+                auth.requestMatchers(HttpMethod.POST, prefix + "/review/moderate").hasAuthority("review:moderate");
+                auth.requestMatchers(HttpMethod.POST, prefix + "/review/reply").hasAuthority("review:reply");
                 auth.requestMatchers(HttpMethod.GET, prefix + "/account/page").hasAuthority("admin:user:read");
                 auth.requestMatchers(HttpMethod.POST, prefix + "/account/change-status").hasAuthority("admin:user:status");
                 auth.requestMatchers(HttpMethod.GET, prefix + "/audit/page", prefix + "/role/list", prefix + "/permission/list",

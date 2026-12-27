@@ -26,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 class AuthenticationSchemaTests {
 
-    private static final List<String> TABLES = List.of("shiwu_member_user", "shiwu_admin_user",
+    private static final List<String> TABLES = List.of("shiwu_member_user", "shiwu_member_avatar", "shiwu_admin_user",
             "shiwu_admin_role", "shiwu_admin_permission", "shiwu_admin_user_role",
             "shiwu_admin_role_permission", "shiwu_admin_menu", "shiwu_admin_audit_log");
 

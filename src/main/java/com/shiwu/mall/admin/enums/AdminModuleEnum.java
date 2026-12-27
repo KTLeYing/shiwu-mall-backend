@@ -16,6 +16,8 @@ public enum AdminModuleEnum {
 
     PRODUCT("PRODUCT", "商品管理"),
 
+    REVIEW("REVIEW", "商品评价"),
+
     OPERATIONS("OPERATIONS", "运营管理"),
 
     ORDER("ORDER", "订单管理"),
@@ -27,6 +29,8 @@ public enum AdminModuleEnum {
     PAYMENT("PAYMENT", "支付管理"),
 
     COUPON("COUPON", "优惠券"),
+
+    NOTIFICATION("NOTIFICATION", "消息通知"),
 
     MEMBER("MEMBER", "会员管理");
 

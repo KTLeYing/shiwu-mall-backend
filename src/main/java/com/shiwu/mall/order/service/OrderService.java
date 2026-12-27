@@ -5,7 +5,14 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import com.shiwu.mall.cart.dto.vo.CartItemVO;
 import com.shiwu.mall.cart.service.CartService;
@@ -19,8 +26,14 @@ import com.shiwu.mall.inventory.service.InventoryService;
 import com.shiwu.mall.member.dto.vo.AddressVO;
 import com.shiwu.mall.member.mapper.MemberResourceMapper;
 import com.shiwu.mall.member.service.MemberAddressService;
-import com.shiwu.mall.order.dto.request.*;
-import com.shiwu.mall.order.dto.vo.*;
+import com.shiwu.mall.order.dto.request.OrderCheckoutRequest;
+import com.shiwu.mall.order.dto.request.OrderItemRequest;
+import com.shiwu.mall.order.dto.request.OrderQueryRequest;
+import com.shiwu.mall.order.dto.vo.OrderItemVO;
+import com.shiwu.mall.order.dto.vo.OrderOptionVO;
+import com.shiwu.mall.order.dto.vo.OrderPageVO;
+import com.shiwu.mall.order.dto.vo.OrderPreviewVO;
+import com.shiwu.mall.order.dto.vo.OrderVO;
 import com.shiwu.mall.order.enums.OrderStatusEnum;
 import com.shiwu.mall.order.exception.OrderErrorCode;
 import com.shiwu.mall.order.mapper.OrderMapper;
@@ -252,7 +265,7 @@ public class OrderService {
                 if (productId == null) {
                     throw new BusinessException(OrderErrorCode.PRODUCT_UNAVAILABLE);
                 }
-                productVO = productService.detail(productId, true);
+                productVO = productService.sku(productId, line.getSkuId());
             }
             if (productVO == null || productVO.getPrice() == null || productVO.getPrice() < 0 || productVO.getStock() == null
                     || productVO.getStock() < line.getQuantity() || !line.getSkuId().equals(productVO.getSkuId())) {
@@ -261,6 +274,7 @@ public class OrderService {
             OrderItemVO item = new OrderItemVO();
             item.setProductId(productVO.getId());
             item.setSkuId(line.getSkuId());
+            item.setSkuName(productVO.getSkuName());
             item.setName(productVO.getName());
             item.setImageId(productVO.getCoverId());
             item.setCoverUrl(productVO.getCoverId() == null ? "" : "/api/h5/product/image/" + productVO.getCoverId());
