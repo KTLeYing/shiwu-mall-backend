@@ -29,8 +29,8 @@ class NotificationSchemaTests {
         try (Connection connection = connection(); var statement = connection.createStatement()) {
             statement.execute("CREATE TABLE shiwu_member_user(id BIGINT PRIMARY KEY,update_time TIMESTAMP)");
             statement.execute("INSERT INTO shiwu_member_user(id,update_time) VALUES(1,TIMESTAMP '2001-01-01 00:00:00')");
-            execute(connection, "member_contact_upgrade.sql");
-            execute(connection, "member_contact_upgrade.sql");
+            execute(connection, "upgrade/member_contact_upgrade.sql");
+            execute(connection, "upgrade/member_contact_upgrade.sql");
             try (ResultSet row = statement.executeQuery("SELECT email,phone,gender,birthday,email_notification_enabled,contact_version,update_time FROM shiwu_member_user WHERE id=1")) {
                 assertThat(row.next()).isTrue();
                 for (int column = 1; column <= 4; column++) {
@@ -49,8 +49,8 @@ class NotificationSchemaTests {
     @Test
     void notificationTablesHaveUniqueKeysAndSafeDefaults() throws Exception {
         try (Connection connection = connection(); var statement = connection.createStatement()) {
-            execute(connection, "notification_schema.sql");
-            execute(connection, "notification_schema.sql");
+            execute(connection, "db/notification_schema.sql");
+            execute(connection, "db/notification_schema.sql");
             statement.execute("INSERT INTO shiwu_notification_message(id,event_key) VALUES(1,'one')");
             assertThatThrownBy(() -> statement.execute("INSERT INTO shiwu_notification_message(id,event_key) VALUES(2,'one')")).isInstanceOf(Exception.class);
             statement.execute("INSERT INTO shiwu_notification_delivery(id,message_id) VALUES(1,1)");
@@ -67,7 +67,7 @@ class NotificationSchemaTests {
         String schema = new ClassPathResource("db/notification_schema.sql").getContentAsString(StandardCharsets.UTF_8);
         assertThat(schema).contains("uk_event_key", "uk_message_id", "idx_status_next_attempt_time", "idx_status_lease_until", "DEFAULT CURRENT_TIMESTAMP", "COMMENT=");
         assertThat(schema).doesNotContain("FOREIGN KEY", "AUTO_INCREMENT", "ON UPDATE");
-        String upgrade = new ClassPathResource("db/member_contact_upgrade.sql").getContentAsString(StandardCharsets.UTF_8);
+        String upgrade = new ClassPathResource("upgrade/member_contact_upgrade.sql").getContentAsString(StandardCharsets.UTF_8);
         assertThat(upgrade).contains("information_schema.COLUMNS", "PREPARE", "COLUMN_NAME='birthday'", "COLUMN_NAME='contact_version'");
     }
 
@@ -77,12 +77,12 @@ class NotificationSchemaTests {
     @Test
     void initializationIsRepeatableAndRefreshesSuperAdminOnce() throws Exception {
         try (Connection connection = connection(); var statement = connection.createStatement()) {
-            execute(connection, "authentication_schema.sql");
-            execute(connection, "authentication_init.sql");
+            execute(connection, "db/authentication_schema.sql");
+            execute(connection, "db/authentication_init.sql");
             statement.execute("INSERT INTO shiwu_admin_user(id,username,auth_version) VALUES(1,'schema-admin',0)");
             statement.execute("INSERT INTO shiwu_admin_user_role(id,user_id,role_id) VALUES(1,1,3)");
-            execute(connection, "notification_init.sql");
-            execute(connection, "notification_init.sql");
+            execute(connection, "db/notification_init.sql");
+            execute(connection, "db/notification_init.sql");
             try (ResultSet row = statement.executeQuery("SELECT auth_version FROM shiwu_admin_user WHERE id=1")) {
                 assertThat(row.next()).isTrue();
                 assertThat(row.getLong(1)).isEqualTo(1);
@@ -104,6 +104,6 @@ class NotificationSchemaTests {
     }
 
     private void execute(Connection connection, String file) {
-        ScriptUtils.executeSqlScript(connection, new EncodedResource(H2SqlScriptResources.adapt(new ClassPathResource("db/" + file)), "UTF-8"));
+        ScriptUtils.executeSqlScript(connection, new EncodedResource(H2SqlScriptResources.adapt(new ClassPathResource(file)), "UTF-8"));
     }
 }

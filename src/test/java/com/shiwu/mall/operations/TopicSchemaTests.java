@@ -31,8 +31,8 @@ class TopicSchemaTests {
     @Test
     void schemaAuditsDefaultsAndUniqueProducts() throws Exception {
         try (Connection connection = connection(); Statement statement = connection.createStatement()) {
-            script(connection, "topic_schema.sql");
-            script(connection, "topic_schema.sql");
+            script(connection, "db/topic_schema.sql");
+            script(connection, "db/topic_schema.sql");
             DatabaseMetaData metadata = connection.getMetaData();
             for (String table : List.of("shiwu_operations_topic", "shiwu_operations_topic_product", "shiwu_operations_topic_lock")) {
                 List<String> names = new ArrayList<>();
@@ -70,19 +70,47 @@ class TopicSchemaTests {
     @Test
     void initGrantsOnlySuperAdminAndIsRepeatable() throws Exception {
         try (Connection connection = connection(); Statement statement = connection.createStatement()) {
-            script(connection, "authentication_schema.sql");
-            script(connection, "authentication_init.sql");
-            script(connection, "product_init.sql");
+            script(connection, "db/authentication_schema.sql");
+            script(connection, "db/authentication_init.sql");
+            script(connection, "db/product_init.sql");
             statement.executeUpdate("INSERT INTO shiwu_admin_user(id,username,auth_version) VALUES(90001,'topic_schema_admin',7)");
             statement.executeUpdate("INSERT INTO shiwu_admin_user_role(id,user_id,role_id) VALUES(90001,90001,3)");
-            script(connection, "topic_init.sql");
+            script(connection, "db/topic_init.sql");
             assertThat(value(statement, "SELECT auth_version FROM shiwu_admin_user WHERE id=90001")).isEqualTo(8);
-            script(connection, "topic_init.sql");
+            script(connection, "db/topic_init.sql");
             assertThat(value(statement, "SELECT auth_version FROM shiwu_admin_user WHERE id=90001")).isEqualTo(8);
             assertThat(value(statement, "SELECT COUNT(*) FROM shiwu_admin_permission WHERE module='OPERATIONS'")).isEqualTo(2);
             assertThat(value(statement, "SELECT COUNT(*) FROM shiwu_admin_role_permission rp JOIN shiwu_admin_permission p ON p.id=rp.permission_id WHERE p.module='OPERATIONS' AND rp.role_id=3")).isEqualTo(2);
             assertThat(value(statement, "SELECT COUNT(*) FROM shiwu_admin_role_permission rp JOIN shiwu_admin_permission p ON p.id=rp.permission_id WHERE p.module='OPERATIONS' AND rp.role_id!=3")).isZero();
-            assertThat(value(statement, "SELECT COUNT(*) FROM shiwu_admin_menu WHERE parent_id=10002 AND route_name='topics' AND route_path='/topics'")).isEqualTo(1);
+            assertThat(value(statement, "SELECT COUNT(*) FROM shiwu_admin_menu WHERE parent_id=10003 AND sort_order=20 "
+                    + "AND route_name='topics' AND route_path='/topics' AND permission_code='operations:topic:read'")).isEqualTo(1);
+        }
+    }
+
+    /**
+     * 存量菜单迁移保留原有权限与其他菜单排序，重跑时保留运营人员后续调整
+     */
+    @Test
+    void groupsExistingOperationsMenusOnlyOnce() throws Exception {
+        try (Connection connection = connection(); Statement statement = connection.createStatement()) {
+            script(connection, "db/authentication_schema.sql");
+            script(connection, "db/authentication_init.sql");
+            script(connection, "db/product_init.sql");
+            script(connection, "db/topic_init.sql");
+            script(connection, "db/search_init.sql");
+            statement.executeUpdate("UPDATE shiwu_admin_menu SET parent_id=10002,sort_order=50 WHERE route_name IN ('topics','search-hot-keywords')");
+            statement.executeUpdate("UPDATE shiwu_admin_menu SET sort_order=12 WHERE route_name='banners'");
+
+            script(connection, "upgrade/operations_menu_grouping.sql");
+            assertThat(value(statement, "SELECT COUNT(*) FROM shiwu_admin_menu WHERE parent_id=10003 AND ("
+                    + "(route_name='banners' AND sort_order=12) OR "
+                    + "(route_name='topics' AND sort_order=20 AND permission_code='operations:topic:read') OR "
+                    + "(route_name='search-hot-keywords' AND sort_order=30 AND permission_code='search:read'))")).isEqualTo(3);
+            assertThat(value(statement, "SELECT COUNT(*) FROM shiwu_admin_menu WHERE parent_id=10002 AND route_name IN ('products','categories')")).isEqualTo(2);
+
+            statement.executeUpdate("UPDATE shiwu_admin_menu SET sort_order=25 WHERE route_name='topics'");
+            script(connection, "upgrade/operations_menu_grouping.sql");
+            assertThat(value(statement, "SELECT sort_order FROM shiwu_admin_menu WHERE route_name='topics'")).isEqualTo(25);
         }
     }
 
@@ -91,7 +119,7 @@ class TopicSchemaTests {
     }
 
     private void script(Connection connection, String file) {
-        ScriptUtils.executeSqlScript(connection, new EncodedResource(H2SqlScriptResources.adapt(new ClassPathResource("db/" + file)), "UTF-8"));
+        ScriptUtils.executeSqlScript(connection, new EncodedResource(H2SqlScriptResources.adapt(new ClassPathResource(file)), "UTF-8"));
     }
 
     private long value(Statement statement, String sql) throws SQLException {

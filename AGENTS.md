@@ -127,7 +127,8 @@ public class MenuVO {
 
 - MySQL 表名使用 `shiwu_模块_具体表名`，例如 `shiwu_admin_role`
 - 表注释使用中文，格式为“拾物商城系统-模块-具体表”，字段注释使用中文
-- 建表脚本放在 `src/main/resources/db`，使用 `authentication_schema.sql`、`authentication_init.sql` 等普通文件名
+- `src/main/resources/db/` 只保留 `*_schema.sql` 建表脚本和 `*_init.sql` 初始化脚本，新库可直接使用这两类脚本
+- 旧库结构升级、数据修正与菜单分组脚本放在 `scripts/upgrade/`，按需手动执行，仅作为测试资源加载，不打入应用包
 - 不使用 Flyway、`migration` 目录或 `V1__`、`V2__` 版本前缀，按项目约定手动初始化
 - 建表语句使用反引号，每条 SQL 语句之间留一个空行
 - 仅主键 `id` 使用 `NOT NULL`，其他字段允许为空并配置默认值，由业务逻辑控制必填性

@@ -3,7 +3,7 @@ INSERT IGNORE INTO `shiwu_admin_permission` (`id`,`code`,`name`,`module`,`descri
   (120002,'operations:topic:write','维护首页专题','OPERATIONS','新增编辑删除首页专题','SYSTEM','SYSTEM');
 
 INSERT IGNORE INTO `shiwu_admin_menu` (`id`,`parent_id`,`name`,`module`,`route_name`,`route_path`,`permission_code`,`sort_order`,`status`,`create_by`,`update_by`) VALUES
-  (120001,10002,'首页专题','OPERATIONS','topics','/topics','operations:topic:read',50,1,'SYSTEM','SYSTEM');
+  (120001,10003,'首页专题','OPERATIONS','topics','/topics','operations:topic:read',20,1,'SYSTEM','SYSTEM');
 
 -- 仅首次补授专题权限时刷新超级管理员会话快照
 UPDATE `shiwu_admin_user` SET `auth_version`=COALESCE(`auth_version`,0)+1,`update_time`=CURRENT_TIMESTAMP,`update_by`='SYSTEM'

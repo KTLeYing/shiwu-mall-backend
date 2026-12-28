@@ -83,7 +83,7 @@ class CouponSchemaTests {
     @Test
     void freshAndRepeatableUpgradeDeclareDiscountSnapshots() throws Exception {
         String schema = new ClassPathResource("db/trade_schema.sql").getContentAsString(StandardCharsets.UTF_8);
-        String upgrade = new ClassPathResource("db/coupon_upgrade.sql").getContentAsString(StandardCharsets.UTF_8);
+        String upgrade = new ClassPathResource("upgrade/coupon_upgrade.sql").getContentAsString(StandardCharsets.UTF_8);
         for (String column : List.of("coupon_id", "coupon_name", "discount_amount")) {
             assertThat(schema).contains("`" + column + "`");
             assertThat(upgrade).contains("column_name='" + column + "'", "ADD COLUMN `" + column + "`");

@@ -99,7 +99,7 @@ class AuditQueryIntegrationTests {
      * 新环境与重复升级后会员页面只出现在有权限的会员目录下
      */
     @Test
-    @Sql(scripts = {"/db/operations_init.sql", "/db/member_menu_grouping.sql", "/db/member_menu_grouping.sql"},
+    @Sql(scripts = {"/db/operations_init.sql", "/upgrade/member_menu_grouping.sql", "/upgrade/member_menu_grouping.sql"},
             config = @SqlConfig(encoding = "UTF-8"))
     void memberGroupingIsRepeatableAndPermissionAware() {
         var menus = adminPermissionService.menus(List.of("member:read"));

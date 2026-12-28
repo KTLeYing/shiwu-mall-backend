@@ -137,7 +137,7 @@ class AuthenticationSchemaTests {
      */
     @Test
     void verifiedEmailUpgradePreservesContactDuplicatesAndEnforcesBothUniqueKeys() throws Exception {
-        ClassPathResource upgrade = new ClassPathResource("db/member_security_upgrade.sql");
+        ClassPathResource upgrade = new ClassPathResource("upgrade/member_security_upgrade.sql");
         ScriptUtils.executeSqlScript(connection, new EncodedResource(H2SqlScriptResources.adapt(upgrade), "UTF-8"));
         ScriptUtils.executeSqlScript(connection, new EncodedResource(H2SqlScriptResources.adapt(upgrade), "UTF-8"));
         try (var statement = connection.createStatement()) {

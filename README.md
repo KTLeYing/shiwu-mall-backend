@@ -14,12 +14,12 @@
 
 QQ统一发件使用 `dev,qq-mail` 配置组合，账号与SMTP授权码写入忽略的 `application-local.yml` 或 `SHIWU_SMTP_USERNAME`、`SHIWU_SMTP_PASSWORD` 环境变量，收件邮箱不限QQ/163/Gmail等服务商。完整操作见[QQ统一发件接入说明](../shiwu-mall-docs/运营营销模块/QQ统一发件接入说明.md)
 
-先准备 MySQL 8 数据库和 Redis，在目标数据库中依次手动执行以下脚本，再启动应用：
+先准备 MySQL 8 数据库和 Redis。[db 目录](src/main/resources/db/) 只保留建表脚本 `*_schema.sql` 和初始化脚本 `*_init.sql`。新库先初始化登录鉴权，再按模块依赖执行各模块的建表与初始化脚本。
 
-1. [authentication_schema.sql](src/main/resources/db/authentication_schema.sql)：创建七张登录鉴权表
+1. [authentication_schema.sql](src/main/resources/db/authentication_schema.sql)：创建会员及后台登录鉴权相关表
 2. [authentication_init.sql](src/main/resources/db/authentication_init.sql)：初始化三个角色、权限、菜单及角色权限关系，SQL 不写密码
 
-脚本使用普通文件名，不使用版本号、migration 目录或 Flyway。正常环境配置 `spring.sql.init.mode=never`，启动时不自动执行 SQL，也不自动重命名或删除旧表。脚本只供首次初始化空库，不应在已有数据的库中重复执行；已有旧表需另行核对并迁移数据。
+已有数据库先核对表结构与数据，再按需手动执行 [scripts/upgrade/](scripts/upgrade/) 中对应的升级或菜单分组脚本。部分脚本只能执行一次。新库无需执行该目录中的脚本。应用使用 `spring.sql.init.mode=never`，启动时不自动执行 SQL。
 
 表名统一为 `shiwu_模块_具体用途`。主键 `id` 非空，其他字段允许 NULL 并设置默认值；不创建外键，关联校验由业务负责，保留唯一索引和必要查询索引。所有表包含 `create_time`、`update_time`、`create_by`、`update_by`，时间默认当前时间，更新由业务显式维护。管理员初始化审计人为 SYSTEM，会员注册审计人为会员 ID，账号状态变更记录实际操作人。菜单 `parent_id=0` 表示根节点。
 

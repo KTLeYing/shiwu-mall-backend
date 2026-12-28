@@ -3,7 +3,7 @@ INSERT IGNORE INTO `shiwu_admin_permission` (`id`,`code`,`name`,`module`,`descri
   (110002,'search:write','维护搜索热词','SEARCH','新增编辑删除搜索热门词','SYSTEM','SYSTEM');
 
 INSERT IGNORE INTO `shiwu_admin_menu` (`id`,`parent_id`,`name`,`module`,`route_name`,`route_path`,`permission_code`,`sort_order`,`status`,`create_by`,`update_by`) VALUES
-  (110001,10002,'搜索热词','SEARCH','search-hot-keywords','/search-hot-keywords','search:read',40,1,'SYSTEM','SYSTEM');
+  (110001,10003,'搜索热词','SEARCH','search-hot-keywords','/search-hot-keywords','search:read',30,1,'SYSTEM','SYSTEM');
 
 -- 仅首次补授搜索权限时刷新超级管理员会话快照
 UPDATE `shiwu_admin_user` SET `auth_version`=COALESCE(`auth_version`,0)+1,`update_time`=CURRENT_TIMESTAMP,`update_by`='SYSTEM'

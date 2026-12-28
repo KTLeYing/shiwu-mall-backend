@@ -68,7 +68,7 @@ class MemberProfileSchemaTests {
      */
     @Test
     void mysqlUpgradeDeclaresIdempotencyAndPrivateAvatarSchema() throws Exception {
-        String sql = new ClassPathResource("db/member_profile_upgrade.sql").getContentAsString(StandardCharsets.UTF_8);
+        String sql = new ClassPathResource("upgrade/member_profile_upgrade.sql").getContentAsString(StandardCharsets.UTF_8);
         assertThat(sql).contains("information_schema.COLUMNS", "information_schema.STATISTICS", "COLUMN_NAME='member_no'",
                 "COLUMN_NAME='profile_version'", "INDEX_NAME='uk_member_no'", "CONCAT('SW',HEX(RANDOM_BYTES(8)))",
                 "WHERE `member_no` IS NULL OR `member_no`=''", "CREATE TABLE IF NOT EXISTS `shiwu_member_avatar`",
@@ -78,6 +78,6 @@ class MemberProfileSchemaTests {
 
     private void executeUpgrade(Connection connection) {
         ScriptUtils.executeSqlScript(connection, new EncodedResource(
-                H2SqlScriptResources.adapt(new ClassPathResource("db/member_profile_upgrade.sql")), "UTF-8"));
+                H2SqlScriptResources.adapt(new ClassPathResource("upgrade/member_profile_upgrade.sql")), "UTF-8"));
     }
 }

@@ -71,7 +71,7 @@ class TradeSchemaTests {
     @Test
     void freshAndUpgradeScriptsDeclareNullableReservedStock() throws Exception {
         String schema = new ClassPathResource("db/product_schema.sql").getContentAsString(StandardCharsets.UTF_8);
-        String upgrade = new ClassPathResource("db/trade_upgrade.sql").getContentAsString(StandardCharsets.UTF_8);
+        String upgrade = new ClassPathResource("upgrade/trade_upgrade.sql").getContentAsString(StandardCharsets.UTF_8);
         assertThat(schema).contains("`reserved_stock` int DEFAULT 0 COMMENT '预占库存'");
         assertThat(upgrade).startsWith("ALTER TABLE `shiwu_product_sku` ADD COLUMN `reserved_stock` int DEFAULT 0");
         assertThat(upgrade.toUpperCase(Locale.ROOT)).doesNotContain("NOT NULL", "FOREIGN KEY", "ON UPDATE");

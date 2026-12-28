@@ -84,7 +84,8 @@ class SearchSchemaTests {
             assertThat(value(statement, "SELECT COUNT(*) FROM shiwu_admin_permission WHERE module='SEARCH'")).isEqualTo(2);
             assertThat(value(statement, "SELECT COUNT(*) FROM shiwu_admin_role_permission rp JOIN shiwu_admin_permission p ON p.id=rp.permission_id WHERE p.module='SEARCH' AND rp.role_id=3")).isEqualTo(2);
             assertThat(value(statement, "SELECT COUNT(*) FROM shiwu_admin_role_permission rp JOIN shiwu_admin_permission p ON p.id=rp.permission_id WHERE p.module='SEARCH' AND rp.role_id!=3")).isZero();
-            assertThat(value(statement, "SELECT COUNT(*) FROM shiwu_admin_menu WHERE parent_id=10002 AND route_name='search-hot-keywords' AND route_path='/search-hot-keywords'")).isEqualTo(1);
+            assertThat(value(statement, "SELECT COUNT(*) FROM shiwu_admin_menu WHERE parent_id=10003 AND sort_order=30 "
+                    + "AND route_name='search-hot-keywords' AND route_path='/search-hot-keywords' AND permission_code='search:read'")).isEqualTo(1);
         }
     }
 

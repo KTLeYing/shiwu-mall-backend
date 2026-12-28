@@ -48,7 +48,7 @@ class ProductSkuSchemaTests {
      */
     @Test
     void upgradeGuardsEveryAlterAndPreservesExistingBusinessRows() throws Exception {
-        String upgrade = new ClassPathResource("db/product_sku_upgrade.sql").getContentAsString(StandardCharsets.UTF_8);
+        String upgrade = new ClassPathResource("upgrade/product_sku_upgrade.sql").getContentAsString(StandardCharsets.UTF_8);
         assertThat(upgrade).contains("information_schema.columns", "information_schema.statistics", "DATABASE()",
                 "uk_product_id_spec_key", "DROP INDEX `uk_product_id`", "`sku_name`", "DEFAULT ''默认规格''");
         assertThat(upgrade).doesNotContain("DELETE FROM", "DROP TABLE", "TRUNCATE", "NOT NULL");

@@ -52,6 +52,19 @@
 	</dependencies>
 
 	<build>
+		<testResources>
+			<testResource>
+				<directory>src/test/resources</directory>
+			</testResource>
+			<!-- 旧库升级脚本仅用于回归测试，不打入应用包 -->
+			<testResource>
+				<directory>scripts/upgrade</directory>
+				<targetPath>upgrade</targetPath>
+				<includes>
+					<include>*.sql</include>
+				</includes>
+			</testResource>
+		</testResources>
 		<plugins>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
