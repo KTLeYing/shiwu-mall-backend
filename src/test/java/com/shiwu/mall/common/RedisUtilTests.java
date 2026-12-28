@@ -169,6 +169,45 @@ class RedisUtilTests {
     }
 
     /**
+     * 一次性值跨实例消费仅一胜者，错误上限及新挑战重置均由 Redis 原子维护
+     */
+    @Test
+    void singleUseValuesEnforceOneWinnerAttemptsAndReplacement() throws Exception {
+        String key = ownedKey();
+        ownedKeys.add(key + ":attempts");
+        redisUtil.setSingleUse(key, "first", Duration.ofMinutes(1));
+        assertThat(secondRedisUtil.consumeSingleUse(key, "wrong", 2)).isFalse();
+        assertThat(redisUtil.getExpire(key + ":attempts")).isBetween(1L, 60L);
+        assertThat(redisUtil.consumeSingleUse(key, "wrong", 2)).isFalse();
+        assertThat(secondRedisUtil.consumeSingleUse(key, "first", 2)).isFalse();
+        redisUtil.setSingleUse(key, "second", Duration.ofMinutes(1));
+        assertThat(redisUtil.consumeSingleUse(key, "wrong", 2)).isFalse();
+        secondRedisUtil.setSingleUse(key, "third", Duration.ofMinutes(1));
+        assertThat(redisUtil.exists(key + ":attempts")).isFalse();
+        assertThat(redisUtil.deleteIfEqual(key, "second")).isFalse();
+        var executor = Executors.newFixedThreadPool(4);
+        try {
+            List<Callable<Boolean>> tasks = new ArrayList<>();
+            for (int index = 0; index < 12; index++) {
+                RedisUtil caller = index % 2 == 0 ? redisUtil : secondRedisUtil;
+                tasks.add(() -> caller.consumeSingleUse(key, "third", 2));
+            }
+            long winners = 0;
+            for (var result : executor.invokeAll(tasks, 10, TimeUnit.SECONDS)) {
+                if (result.get()) {
+                    winners++;
+                }
+            }
+            assertThat(winners).isEqualTo(1);
+        } finally {
+            executor.shutdownNow();
+        }
+        redisUtil.setSingleUse(key, "expired", Duration.ofMillis(1));
+        Thread.sleep(30);
+        assertThat(secondRedisUtil.consumeSingleUse(key, "expired", 2)).isFalse();
+    }
+
+    /**
      * 分配本测试独占的 Redis 键
      */
     private String ownedKey() {

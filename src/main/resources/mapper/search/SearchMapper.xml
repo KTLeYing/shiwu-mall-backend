@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shiwu.mall.search.mapper.SearchMapper">
+    <select id="suggest" resultType="com.shiwu.mall.search.dto.vo.SearchSuggestionVO">
+        SELECT p.id AS productId,p.name FROM shiwu_product_item p
+        WHERE p.status='ON_SALE' AND LOWER(p.name) LIKE #{pattern} ESCAPE '!'
+        AND p.category_id IN <foreach collection="categoryIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        AND EXISTS (SELECT 1 FROM shiwu_product_sku s WHERE s.product_id=p.id AND COALESCE(s.status,1)=1)
+        ORDER BY p.sort_order,p.id DESC LIMIT 10
+    </select>
+    <select id="hot" resultType="com.shiwu.mall.search.dto.vo.SearchKeywordVO">
+        SELECT id,keyword FROM shiwu_search_hot_keyword WHERE status=1 ORDER BY sort_order,id DESC LIMIT 10
+    </select>
+    <select id="history" resultType="com.shiwu.mall.search.dto.vo.SearchKeywordVO">
+        SELECT id,keyword FROM shiwu_search_history WHERE member_id=#{memberId} ORDER BY update_time DESC,id DESC LIMIT 10
+    </select>
+    <select id="historyId" resultType="string">
+        SELECT id FROM shiwu_search_history WHERE member_id=#{memberId} AND keyword=#{keyword}
+    </select>
+    <insert id="insertHistory">
+        INSERT INTO shiwu_search_history(id,member_id,keyword,create_time,update_time,create_by,update_by)
+        VALUES(#{id},#{memberId},#{keyword},CURRENT_TIMESTAMP(6),CURRENT_TIMESTAMP(6),#{memberId},#{memberId})
+    </insert>
+    <update id="touchHistory">
+        UPDATE shiwu_search_history SET update_time=CURRENT_TIMESTAMP(6),update_by=#{memberId} WHERE member_id=#{memberId} AND id=#{id}
+    </update>
+    <select id="overflow" resultType="string">
+        SELECT id FROM shiwu_search_history WHERE member_id=#{memberId} ORDER BY update_time DESC,id DESC LIMIT 1000000 OFFSET 10
+    </select>
+    <delete id="removeHistory">DELETE FROM shiwu_search_history WHERE member_id=#{memberId} AND id=#{id}</delete>
+    <delete id="clearHistory">DELETE FROM shiwu_search_history WHERE member_id=#{memberId}</delete>
+    <select id="lockHot" resultType="string">SELECT id FROM shiwu_search_lock WHERE id=1 FOR UPDATE</select>
+    <select id="hotCount" resultType="long">SELECT COUNT(*) FROM shiwu_search_hot_keyword</select>
+    <select id="hotList" resultType="com.shiwu.mall.search.dto.vo.SearchHotVO">
+        SELECT id,keyword,status,sort_order AS sortOrder,version,create_time AS createTime,update_time AS updateTime
+        FROM shiwu_search_hot_keyword WHERE keyword LIKE #{pattern} ESCAPE '!'
+        <if test="status != null">AND status=#{status}</if>
+        ORDER BY sort_order,id DESC LIMIT 100
+    </select>
+    <select id="lockedHot" resultType="com.shiwu.mall.search.dto.vo.SearchHotVO">
+        SELECT id,version FROM shiwu_search_hot_keyword WHERE id=#{id} FOR UPDATE
+    </select>
+    <insert id="insertHot">
+        INSERT INTO shiwu_search_hot_keyword(id,keyword,status,sort_order,version,create_by,update_by)
+        VALUES(#{id},#{input.keyword},#{input.status},#{input.sortOrder},0,#{operator},#{operator})
+    </insert>
+    <update id="updateHot">
+        UPDATE shiwu_search_hot_keyword SET keyword=#{input.keyword},status=#{input.status},sort_order=#{input.sortOrder},
+        version=version+1,update_time=CURRENT_TIMESTAMP,update_by=#{operator} WHERE id=#{input.id} AND version=#{input.version}
+    </update>
+    <delete id="deleteHot">DELETE FROM shiwu_search_hot_keyword WHERE id=#{id} AND version=#{version}</delete>
+</mapper>

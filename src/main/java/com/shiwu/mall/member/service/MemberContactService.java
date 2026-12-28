@@ -5,6 +5,7 @@ import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 
 import com.shiwu.mall.admin.dto.vo.EnumOptionVO;
 import com.shiwu.mall.common.exception.BusinessException;
@@ -14,6 +15,7 @@ import com.shiwu.mall.member.entity.MemberUser;
 import com.shiwu.mall.member.enums.MemberGenderEnum;
 import com.shiwu.mall.member.exception.MemberErrorCode;
 import com.shiwu.mall.member.mapper.MemberContactMapper;
+import com.shiwu.mall.member.mapper.MemberSecurityMapper;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -29,6 +31,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class MemberContactService {
 
     private final MemberContactMapper memberContactMapper;
+
+    private final MemberSecurityMapper memberSecurityMapper;
 
     /**
      * 读取本人最新联系资料
@@ -68,6 +72,9 @@ public class MemberContactService {
         input.setEmail(input.getEmail().trim().toLowerCase(Locale.ROOT));
         input.setPhone(input.getPhone().trim());
         input.setEmailNotificationEnabled(!Boolean.FALSE.equals(input.getEmailNotificationEnabled()));
+        if (!Objects.equals(member.getEmail(), input.getEmail())) {
+            memberSecurityMapper.revoke(memberId);
+        }
         if (memberContactMapper.save(memberId, input) != 1) {
             throw new BusinessException(MemberErrorCode.CONTACT_VERSION_CONFLICT);
         }

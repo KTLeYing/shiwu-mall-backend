@@ -20,6 +20,20 @@ import tools.jackson.databind.ObjectMapper;
 @RequiredArgsConstructor
 public class RedisUtil {
 
+    private static final DefaultRedisScript<Long> SINGLE_USE = new DefaultRedisScript<>(
+            "local value=redis.call('GET',KEYS[1]); if not value then return 0 end; "
+                    + "if value==ARGV[1] then redis.call('DEL',KEYS[1],KEYS[2]); return 1 end; "
+                    + "local attempts=redis.call('INCR',KEYS[2]); "
+                    + "redis.call('PEXPIRE',KEYS[2],math.max(1,redis.call('PTTL',KEYS[1]))); "
+                    + "if attempts>=tonumber(ARGV[2]) then redis.call('DEL',KEYS[1],KEYS[2]) end; return 0",
+            Long.class);
+
+    private static final DefaultRedisScript<Long> COMPARE_DELETE = new DefaultRedisScript<>(
+            "if redis.call('GET',KEYS[1])==ARGV[1] then return redis.call('DEL',KEYS[1]) end; return 0", Long.class);
+
+    private static final DefaultRedisScript<Long> SET_SINGLE_USE = new DefaultRedisScript<>(
+            "redis.call('SET',KEYS[1],ARGV[1],'PX',ARGV[2]); redis.call('DEL',KEYS[2]); return 1", Long.class);
+
     private static final DefaultRedisScript<Long> INCREMENT_WITH_EXPIRATION = new DefaultRedisScript<>(
             "local value=redis.call('INCRBY',KEYS[1],ARGV[1]); "
                     + "if redis.call('PTTL',KEYS[1])<0 then redis.call('PEXPIRE',KEYS[1],ARGV[2]) end; return value",
@@ -135,6 +149,37 @@ public class RedisUtil {
         validateExpiration(timeToLive);
         return requireResult(stringRedisTemplate.execute(INCREMENT_WITH_EXPIRATION, List.of(key),
                 Long.toString(delta), Long.toString(timeToLive.toMillis())));
+    }
+
+    /**
+     * 原子比较并消费一次性值，失败达到上限时销毁，计数不超过原有效期
+     */
+    public boolean consumeSingleUse(String key, String expected, int maxAttempts) {
+        validateKey(key);
+        Assert.notNull(expected, "比较值不能为空");
+        Assert.isTrue(maxAttempts > 0, "尝试次数必须为正数");
+        return requireResult(stringRedisTemplate.execute(SINGLE_USE, List.of(key, key + ":attempts"),
+                expected, Integer.toString(maxAttempts))) == 1;
+    }
+
+    /**
+     * 写入全新一次性值并原子重置原尝试计数
+     */
+    public void setSingleUse(String key, String value, Duration timeToLive) {
+        validateKey(key);
+        Assert.notNull(value, "一次性值不能为空");
+        validateExpiration(timeToLive);
+        requireResult(stringRedisTemplate.execute(SET_SINGLE_USE, List.of(key, key + ":attempts"),
+                value, Long.toString(timeToLive.toMillis())));
+    }
+
+    /**
+     * 仅删除仍与预期相同的值，避免清理操作覆盖新请求
+     */
+    public boolean deleteIfEqual(String key, String expected) {
+        validateKey(key);
+        Assert.notNull(expected, "比较值不能为空");
+        return requireResult(stringRedisTemplate.execute(COMPARE_DELETE, List.of(key), expected)) == 1;
     }
 
     /**

@@ -125,6 +125,17 @@ public class ApiSecurityConfiguration {
             auth.requestMatchers(HttpMethod.POST, prefix + "/auth/login", prefix + "/auth/logout").permitAll();
             if ("H5".equals(realm)) {
                 auth.requestMatchers(HttpMethod.POST, prefix + "/auth/register").permitAll();
+                auth.requestMatchers(HttpMethod.GET, prefix + "/operations/topic/list", prefix + "/operations/topic/detail/*",
+                        prefix + "/operations/topic/image/*").permitAll();
+                auth.requestMatchers(HttpMethod.GET, prefix + "/search/suggest", prefix + "/search/hot").permitAll();
+                auth.requestMatchers(HttpMethod.GET, prefix + "/search/history").authenticated();
+                auth.requestMatchers(HttpMethod.POST, prefix + "/search/history/save", prefix + "/search/history/remove",
+                        prefix + "/search/history/clear").authenticated();
+                auth.requestMatchers(HttpMethod.POST, prefix + "/member/security/password/reset/send",
+                        prefix + "/member/security/password/reset").permitAll();
+                auth.requestMatchers(HttpMethod.GET, prefix + "/member/security/summary").authenticated();
+                auth.requestMatchers(HttpMethod.POST, prefix + "/member/security/email/send",
+                        prefix + "/member/security/email/verify", prefix + "/member/security/password/change").authenticated();
                 auth.requestMatchers(HttpMethod.GET, prefix + "/member/contact/options").permitAll();
                 auth.requestMatchers(HttpMethod.GET, prefix + "/member/contact", prefix + "/notification/page", prefix + "/notification/unread-count").authenticated();
                 auth.requestMatchers(HttpMethod.POST, prefix + "/member/contact/save", prefix + "/notification/read", prefix + "/notification/read-all").authenticated();
@@ -157,6 +168,14 @@ public class ApiSecurityConfiguration {
                         prefix + "/member/address/delete").authenticated();
             } else {
                 auth.requestMatchers(HttpMethod.GET, prefix + "/auth/me", prefix + "/auth/menus").authenticated();
+                auth.requestMatchers(HttpMethod.GET, prefix + "/operations/topic/options", prefix + "/operations/topic/product-options",
+                        prefix + "/operations/topic/image/*").hasAnyAuthority("operations:topic:read", "operations:topic:write");
+                auth.requestMatchers(HttpMethod.GET, prefix + "/operations/topic/list", prefix + "/operations/topic/detail/*")
+                        .hasAuthority("operations:topic:read");
+                auth.requestMatchers(HttpMethod.POST, prefix + "/operations/topic/save", prefix + "/operations/topic/delete",
+                        prefix + "/operations/topic/image/upload").hasAuthority("operations:topic:write");
+                auth.requestMatchers(HttpMethod.GET, prefix + "/search/options", prefix + "/search/hot/list").hasAuthority("search:read");
+                auth.requestMatchers(HttpMethod.POST, prefix + "/search/hot/save", prefix + "/search/hot/delete").hasAuthority("search:write");
                 auth.requestMatchers(HttpMethod.GET, prefix + "/product/category/list")
                         .hasAnyAuthority("product:read", "product:write", "product:category", "product:home");
                 auth.requestMatchers(HttpMethod.GET, prefix + "/product/page").hasAnyAuthority("product:read", "product:home");

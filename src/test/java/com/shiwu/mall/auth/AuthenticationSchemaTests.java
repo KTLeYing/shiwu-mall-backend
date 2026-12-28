@@ -26,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 class AuthenticationSchemaTests {
 
-    private static final List<String> TABLES = List.of("shiwu_member_user", "shiwu_member_avatar", "shiwu_admin_user",
+    private static final List<String> TABLES = List.of("shiwu_member_user", "shiwu_member_avatar", "shiwu_member_verified_email", "shiwu_admin_user",
             "shiwu_admin_role", "shiwu_admin_permission", "shiwu_admin_user_role",
             "shiwu_admin_role_permission", "shiwu_admin_menu", "shiwu_admin_audit_log");
 
@@ -58,7 +58,7 @@ class AuthenticationSchemaTests {
     }
 
     /**
-     * 只创建带系统前缀的七张业务表，不创建迁移记录表
+     * 只创建明确登记的系统业务表，不创建迁移记录表
      */
     @Test
     void createsPrefixedTablesWithoutMigrationHistory() throws Exception {
@@ -128,6 +128,25 @@ class AuthenticationSchemaTests {
             statement.executeUpdate("INSERT INTO shiwu_member_user(id,username) VALUES(9002,'same_user')");
             assertThatThrownBy(() -> statement.executeUpdate(
                     "INSERT INTO shiwu_member_user(id,username) VALUES(9003,'same_user')"))
+                    .isInstanceOf(SQLException.class);
+        }
+    }
+
+    /**
+     * 升级脚本可重入且仅验证邮箱绑定唯一，普通联系邮箱仍可重复
+     */
+    @Test
+    void verifiedEmailUpgradePreservesContactDuplicatesAndEnforcesBothUniqueKeys() throws Exception {
+        ClassPathResource upgrade = new ClassPathResource("db/member_security_upgrade.sql");
+        ScriptUtils.executeSqlScript(connection, new EncodedResource(H2SqlScriptResources.adapt(upgrade), "UTF-8"));
+        ScriptUtils.executeSqlScript(connection, new EncodedResource(H2SqlScriptResources.adapt(upgrade), "UTF-8"));
+        try (var statement = connection.createStatement()) {
+            statement.executeUpdate("INSERT INTO shiwu_member_user(id,username,email) VALUES(9101,'binding_one','shared@example.test')");
+            statement.executeUpdate("INSERT INTO shiwu_member_user(id,username,email) VALUES(9102,'binding_two','shared@example.test')");
+            statement.executeUpdate("INSERT INTO shiwu_member_verified_email(id,member_id,verified_email) VALUES(9201,9101,'shared@example.test')");
+            assertThatThrownBy(() -> statement.executeUpdate("INSERT INTO shiwu_member_verified_email(id,member_id,verified_email) VALUES(9202,9102,'shared@example.test')"))
+                    .isInstanceOf(SQLException.class);
+            assertThatThrownBy(() -> statement.executeUpdate("INSERT INTO shiwu_member_verified_email(id,member_id,verified_email) VALUES(9203,9101,'other@example.test')"))
                     .isInstanceOf(SQLException.class);
         }
     }

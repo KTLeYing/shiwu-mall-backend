@@ -35,7 +35,8 @@ public final class H2SqlScriptResources {
                 && !"member_contact_upgrade.sql".equals(resource.getFilename())
                 && !"notification_schema.sql".equals(resource.getFilename())
                 && !"member_profile_upgrade.sql".equals(resource.getFilename())
-                && !"member_engagement_schema.sql".equals(resource.getFilename())) {
+                && !"member_engagement_schema.sql".equals(resource.getFilename())
+                && !"search_schema.sql".equals(resource.getFilename())) {
             return resource;
         }
         try {

@@ -96,10 +96,12 @@ public class HttpAccessLogFilter extends OncePerRequestFilter {
         String requestId = RequestIdFilter.getRequestId(state.request);
         if (!state.requestLogged) {
             state.requestLogged = true;
-            String requestBody = httpLogSanitizer.sanitizeBody(state.request.getContentAsByteArray(),
-                    state.request.getContentType(), state.request.overflow);
+            boolean securityRequest = state.path.startsWith(state.request.getContextPath() + "/api/h5/member/security/");
+            String requestBody = securityRequest ? "[账号安全正文已省略]"
+                    : httpLogSanitizer.sanitizeBody(state.request.getContentAsByteArray(),
+                            state.request.getContentType(), state.request.overflow);
             log.info("[接口请求处理]接收请求, method={}, path={}, query={}, body={}, requestId={}",
-                    state.method, state.path, state.query, requestBody, requestId);
+                    state.method, state.path, securityRequest ? "[账号安全参数已省略]" : state.query, requestBody, requestId);
         }
         if (state.responseLogged || response.isErrorSent()) {
             return;

@@ -16,6 +16,8 @@ public enum AdminModuleEnum {
 
     PRODUCT("PRODUCT", "商品管理"),
 
+    SEARCH("SEARCH", "商品搜索"),
+
     REVIEW("REVIEW", "商品评价"),
 
     OPERATIONS("OPERATIONS", "运营管理"),

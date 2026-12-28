@@ -20,6 +20,10 @@ public enum AdminAuditTargetEnum {
 
     PRODUCT("PRODUCT", "商品"),
 
+    OPERATIONS_TOPIC("OPERATIONS_TOPIC", "首页专题"),
+
+    SEARCH_HOT_KEYWORD("SEARCH_HOT_KEYWORD", "搜索热门词"),
+
     REVIEW("REVIEW", "商品评价"),
 
     PRODUCT_CATEGORY("PRODUCT_CATEGORY", "商品分类"),

@@ -22,7 +22,11 @@ public enum MemberErrorCode implements ErrorCode {
     AVATAR_INVALID(40007, "头像须为不超过2MB的有效JPG或PNG图片"),
     AVATAR_NOT_FOUND(40008, "尚未设置头像"),
     MEMBER_NO_CONFLICT(40009, "会员编号生成失败，请重试"),
-    CONTACT_VERSION_CONFLICT(40010, "联系资料已更新，请刷新后重试");
+    CONTACT_VERSION_CONFLICT(40010, "联系资料已更新，请刷新后重试"),
+    SECURITY_CREDENTIAL_INVALID(40011, "当前凭证校验失败"),
+    SECURITY_CODE_INVALID(40012, "验证码无效或已过期"),
+    SECURITY_TOO_FREQUENT(40013, "请求过于频繁，请稍后重试"),
+    EMAIL_VERIFICATION_UNAVAILABLE(40014, "邮箱无法完成验证，请稍后重试");
 
     private final int code;
 
